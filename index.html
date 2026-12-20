@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>R34 Lite</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#1a1a2e;color:#eee;font-family:system-ui,sans-serif;font-size:14px}
+header{background:#16213e;padding:8px 12px;display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:10}
+header h1{font-size:16px;color:#e94560}
+.search-wrap{position:relative;padding:8px 12px}
+#q{width:100%;padding:10px 12px;font-size:15px;border:1px solid #333;border-radius:6px;background:#0f3460;color:#eee;outline:none}
+#q:focus{border-color:#e94560}
+#suggestions{position:absolute;left:12px;right:12px;top:48px;background:#16213e;border:1px solid #333;border-radius:0 0 6px 6px;max-height:200px;overflow-y:auto;display:none;z-index:20}
+#suggestions div{padding:8px 12px;cursor:pointer}
+#suggestions div:hover,#suggestions div.sel{background:#0f3460}
+.filters{display:flex;gap:6px;padding:0 12px 8px}
+.filters button{flex:1;padding:6px;border:1px solid #333;background:#0f3460;color:#ccc;border-radius:4px;cursor:pointer;font-size:13px}
+#grid{display:flex;flex-wrap:wrap;gap:4px;padding:0 8px 8px}
+#grid a{flex:1 1 calc(25% - 4px);min-width:100px;max-width:calc(25% - 4px);height:160px;overflow:hidden;border-radius:3px;background:#0f3460}
+#grid img{width:100%;height:100%;object-fit:contain;display:block}
+#pagination{display:flex;justify-content:center;gap:4px;padding:8px;flex-wrap:wrap}
+#pagination button{padding:6px 10px;border:1px solid #333;background:#0f3460;color:#ccc;border-radius:4px;cursor:pointer;font-size:13px}
+#pagination button.on{border-color:#e94560;color:#e94560}
+#pagination button:active{background:#e94560;color:#fff}
+#detail{display:none;padding:12px}
+.detail-search{position:relative;margin-bottom:10px}
+.detail-search input{width:100%;padding:10px 12px;font-size:15px;border:1px solid #333;border-radius:6px;background:#0f3460;color:#eee;outline:none}
+.detail-search input:focus{border-color:#e94560}
+#suggestions2{position:absolute;left:0;right:0;top:48px;background:#16213e;border:1px solid #333;border-radius:0 0 6px 6px;max-height:200px;overflow-y:auto;display:none;z-index:20}
+#suggestions2 div{padding:8px 12px;cursor:pointer}
+#suggestions2 div:hover,#suggestions2 div.sel{background:#0f3460}
+#detail img,#detail video{width:100%;height:auto;display:block;background:#000;border-radius:6px}
+#detail .meta{margin:10px 0;font-size:13px;color:#aaa}
+#detail .meta a{color:#e94560;text-decoration:none}
+#tags{display:flex;flex-wrap:wrap;gap:4px;margin:8px 0}
+#tags .tag-group{width:100%;font-size:11px;color:#888;margin-top:6px;text-transform:uppercase;letter-spacing:.5px}
+#tags a{padding:3px 8px;border-radius:3px;text-decoration:none;font-size:12px;color:#fff}
+#tags a.tag-character{background:#2d8a4e}
+#tags a.tag-artist{background:#c0392b}
+#tags a.tag-species{background:#b7950b}
+#tags a.tag-general{background:#1a6fb5}
+#tags a.tag-other{background:#555}
+#tags a:active{opacity:.7}
+.nav-btns{display:flex;justify-content:space-between;margin-top:12px;gap:8px}
+.nav-btns button{flex:1;padding:10px;font-size:16px;border:1px solid #333;background:#0f3460;color:#ccc;border-radius:6px;cursor:pointer}
+.nav-btns button:active{background:#e94560;color:#fff}
+.nav-btns button:disabled{opacity:.3;pointer-events:none}
+.nav-btns button.open-img{background:#1a6fb5}
+#status{text-align:center;padding:20px;color:#888;display:none}
+#status.err{color:#e94560;display:block}
+#lightbox{display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,.95);z-index:100;justify-content:center;align-items:center;cursor:pointer}
+#lightbox img{max-width:100%;max-height:100%;object-fit:contain}
+</style>
+</head>
+<body>
+<header>
+<h1>R34 Lite</h1>
+</header>
+
+<div id="search-view">
+<div class="search-wrap">
+<input id="q" placeholder="tags... (ex: neko solo)" autocomplete="off">
+<div id="suggestions"></div>
+</div>
+<div class="filters">
+<button onclick="doSearch()">Recherche</button>
+<button onclick="doHot()">Hot</button>
+<button onclick="doTrending()">Trending</button>
+</div>
+<div id="status"></div>
+<div id="grid"></div>
+<div id="pagination"></div>
+</div>
+
+<div id="detail">
+<div class="detail-search">
+<input id="q2" placeholder="Nouvelle recherche..." autocomplete="off">
+<div id="suggestions2"></div>
+</div>
+<div id="d-media"></div>
+<div class="meta" id="d-meta"></div>
+<div id="tags"></div>
+<div class="nav-btns">
+<button id="prev-btn" onclick="navPost(-1)">&larr; Précédent</button>
+<button class="open-img" onclick="openLightbox()">⊕ Image</button>
+<button id="next-btn" onclick="navPost(1)">Suivant &rarr;</button>
+</div>
+</div>
+
+<div id="lightbox" onclick="closeLightbox()">
+<img id="lb-img" src="" alt="">
+</div>
+
+<script>
+// ====== CONFIG ======
+const API_KEY = "e4c128cfeb35665ba8605f542f13066e6e8961f099da2b4f828ee6d462207591c3bf17b54176312f342d726413354cf3c836db84b204bce03675511f356fc0ad";
+const USER_ID = "7201102";
+const BASE = "https://api.rule34.xxx/index.php";
+const AUTOCOMPLETE = "https://api.rule34.xxx/autocomplete.php";
+// ====================
+
+let results = [];
+let currentIdx = -1;
+let currentTags = "";
+let currentPage = 0;
+let LIMIT = 100;
+
+const $ = id => document.getElementById(id);
+const grid = $("grid"), status = $("status"), q = $("q"), q2 = $("q2");
+const suggestions = $("suggestions"), suggestions2 = $("suggestions2");
+
+function fixUrl(url) {
+  if (!url) return "";
+  if (url.includes(".mp4") || url.includes(".webm")) {
+    return url.replace("api-cdn-mp4.rule34.xxx", "webm.rule34.xxx")
+              .replace("api-cdn.rule34.xxx", "webm.rule34.xxx");
+  }
+  return url.replace("api-cdn.rule34.xxx", "wimg.rule34.xxx");
+}
+
+function showStatus(msg, isErr) {
+  status.textContent = msg;
+  status.className = isErr ? "err" : "";
+  status.style.display = "block";
+}
+function hideStatus() { status.style.display = "none"; status.className = ""; }
+
+// ====== HISTORY API ======
+function pushState(state) { try { history.pushState(state, ""); } catch(e) {} }
+function replaceState(state) { try { history.replaceState(state, ""); } catch(e) {} }
+window.addEventListener("popstate", (e) => {
+  const state = e.state || { view: "grid" };
+  if (state.view === "post" && state.idx !== undefined) {
+    showPost(state.idx, false);
+  } else {
+    showGrid(false);
+  }
+});
+replaceState({ view: "grid" });
+
+// --- Autocomplete ---
+let acTimer = null, acIdx = -1;
+
+function bindAutocomplete(input, sugDiv) {
+  input.addEventListener("input", () => {
+    clearTimeout(acTimer);
+    const val = input.value.trim();
+    if (val.length < 2) { sugDiv.style.display = "none"; return; }
+    acTimer = setTimeout(() => fetchSuggestions(val, input, sugDiv), 300);
+  });
+  input.addEventListener("keydown", e => {
+    const items = sugDiv.querySelectorAll("div");
+    if (e.key === "ArrowDown" && items.length) { acIdx = Math.min(acIdx+1, items.length-1); hlSug(items); }
+    else if (e.key === "ArrowUp" && items.length) { acIdx = Math.max(acIdx-1, 0); hlSug(items); }
+    else if (e.key === "Enter") {
+      e.preventDefault();
+      if (acIdx >= 0 && items[acIdx]) { input.value = items[acIdx].dataset.tag; sugDiv.style.display="none"; doSearch(); }
+      else { sugDiv.style.display="none"; doSearch(); }
+    }
+    else if (e.key === "Escape") { sugDiv.style.display="none"; }
+  });
+}
+bindAutocomplete(q, suggestions);
+bindAutocomplete(q2, suggestions2);
+
+function hlSug(items) { items.forEach((el,i)=>el.classList.toggle("sel",i===acIdx)); }
+
+async function fetchSuggestions(prefix, input, sugDiv) {
+  try {
+    const r = await fetch(`${AUTOCOMPLETE}?q=${encodeURIComponent(prefix)}&api_key=${API_KEY}&user_id=${USER_ID}`);
+    if (!r.ok) { sugDiv.style.display="none"; return; }
+    const data = await r.json();
+    if (!Array.isArray(data) || !data.length) { sugDiv.style.display="none"; return; }
+    acIdx = -1;
+    sugDiv.innerHTML = data.slice(0,10).map(t => {
+      const label = typeof t === "string" ? t : (t.label || t.name || t);
+      const val = typeof t === "string" ? t : (t.value || t.name || t);
+      return `<div data-tag="${val.replace(/"/g,'&quot;')}">${label}</div>`;
+    }).join("");
+    sugDiv.querySelectorAll("div").forEach(el => {
+      el.addEventListener("click", () => {
+        input.value = el.dataset.tag;
+        sugDiv.style.display="none";
+        doSearch();
+      });
+    });
+    sugDiv.style.display = "block";
+  } catch(e) { sugDiv.style.display="none"; }
+}
+
+// --- Search ---
+async function doSearch() {
+  currentTags = q.value.trim();
+  if (!currentTags) { showStatus("Entre au moins un tag", true); return; }
+  currentPage = 0;
+  await loadPage(0);
+  replaceState({ view: "grid", tags: currentTags, page: 0 });
+}
+async function doHot() {
+  currentTags = "score:>50";
+  q.value = "score:>50";
+  currentPage = 0;
+  await loadPage(0);
+  replaceState({ view: "grid", tags: currentTags, page: 0 });
+}
+async function doTrending() {
+  currentTags = "score:>200";
+  q.value = "score:>200";
+  currentPage = 0;
+  await loadPage(0);
+  replaceState({ view: "grid", tags: currentTags, page: 0 });
+}
+
+// --- Load page ---
+async function loadPage(page) {
+  showStatus("Chargement...");
+  grid.innerHTML = "";
+  $("pagination").innerHTML = "";
+  try {
+    const pid = page * LIMIT;
+    const url = `${BASE}?page=dapi&s=post&q=index&tags=${encodeURIComponent(currentTags)}&limit=${LIMIT}&pid=${pid}&json=1&api_key=${API_KEY}&user_id=${USER_ID}`;
+    const r = await fetch(url);
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    const text = await r.text();
+    let data;
+    try { data = JSON.parse(text); }
+    catch(e) { throw new Error("Réponse non-JSON: " + text.substring(0, 100)); }
+    if (data.success === "false" || data.success === false) {
+      throw new Error(data.message || "Erreur API");
+    }
+    results = Array.isArray(data) ? data : (data.posts || []);
+    currentPage = page;
+    if (!results.length) { hideStatus(); return; }
+    hideStatus();
+    renderGrid();
+    renderPagination(page, results.length);
+  } catch(e) {
+    showStatus("Erreur: " + e.message, true);
+  }
+}
+
+function renderPagination(page, count) {
+  const pag = $("pagination");
+  pag.innerHTML = "";
+  if (page > 0) {
+    const prev = document.createElement("button");
+    prev.textContent = "←";
+    prev.addEventListener("click", () => loadPage(page - 1));
+    pag.appendChild(prev);
+  }
+  const startPage = Math.max(0, Math.floor(page / 5) * 5);
+  const endPage = Math.min(10, startPage + 5);
+  for (let i = startPage; i < endPage; i++) {
+    const btn = document.createElement("button");
+    btn.textContent = i + 1;
+    if (i === page) btn.className = "on";
+    btn.addEventListener("click", () => loadPage(i));
+    pag.appendChild(btn);
+  }
+  if (count >= LIMIT) {
+    const next = document.createElement("button");
+    next.textContent = "→";
+    next.addEventListener("click", () => loadPage(page + 1));
+    pag.appendChild(next);
+  }
+}
+
+function renderGrid() {
+  grid.innerHTML = "";
+  results.forEach((p, i) => {
+    const a = document.createElement("a");
+    a.href = "javascript:void(0)";
+    a.addEventListener("click", () => showPost(i, true));
+    const img = document.createElement("img");
+    img.src = fixUrl(p.preview_url || p.sample_url || p.file_url);
+    img.loading = "lazy";
+    img.alt = "";
+    a.appendChild(img);
+    grid.appendChild(a);
+  });
+}
+
+// --- Tag parsing : le préfixe EST dans la chaîne de tags ---
+// Ex: "artist:john_doe character:miku species:neko solo 1girl"
+// On parse le préfixe pour déterminer le type, et on affiche sans le préfixe.
+
+function parseTag(raw) {
+  const colonIdx = raw.indexOf(":");
+  if (colonIdx > 0) {
+    const prefix = raw.substring(0, colonIdx).toLowerCase();
+    const name = raw.substring(colonIdx + 1);
+    let type = "general";
+    if (prefix === "artist") type = "artist";
+    else if (prefix === "character" || prefix === "female" || prefix === "male") type = "character";
+    else if (prefix === "species") type = "species";
+    else if (prefix === "rating" || prefix === "copyright" || prefix === "metadata") type = "other";
+    return { name: name, type: type, raw: raw };
+  }
+  return { name: raw, type: "general", raw: raw };
+}
+
+function renderTags(p) {
+  const tagsEl = $("tags");
+  tagsEl.innerHTML = "";
+  const allTags = (p.tags || "").split(" ").filter(t => t);
+
+  const groups = { character: [], artist: [], species: [], general: [], other: [] };
+  allTags.forEach(raw => {
+    const parsed = parseTag(raw);
+    if (!groups[parsed.type]) groups.general.push(parsed);
+    else groups[parsed.type].push(parsed);
+  });
+
+  Object.keys(groups).forEach(k => groups[k].sort((a,b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase())));
+
+  const order = [
+    { key: "character", label: "Personnages" },
+    { key: "artist", label: "Artistes" },
+    { key: "species", label: "Espèces" },
+    { key: "general", label: "Général" },
+    { key: "other", label: "Autre" }
+  ];
+
+  order.forEach(({ key, label }) => {
+    if (!groups[key].length) return;
+    const div = document.createElement("div");
+    div.className = "tag-group";
+    div.textContent = label;
+    tagsEl.appendChild(div);
+    groups[key].forEach(parsed => {
+      const a = document.createElement("a");
+      a.href = "javascript:void(0)";
+      a.textContent = parsed.name;
+      a.className = "tag-" + key;
+      a.addEventListener("click", () => {
+        q.value = parsed.raw;
+        q2.value = "";
+        showGrid(true);
+        doSearch();
+      });
+      tagsEl.appendChild(a);
+    });
+  });
+}
+
+// --- Lightbox ---
+function openLightbox() {
+  const p = results[currentIdx];
+  const fileUrl = fixUrl(p.file_url);
+  $("lb-img").src = fileUrl;
+  $("lightbox").style.display = "flex";
+}
+function closeLightbox() {
+  $("lightbox").style.display = "none";
+  $("lb-img").src = "";
+}
+
+// --- Post Detail ---
+function showPost(idx, push) {
+  currentIdx = idx;
+  const p = results[idx];
+  $("detail").style.display = "block";
+  $("search-view").style.display = "none";
+  window.scrollTo(0,0);
+
+  if (push) pushState({ view: "post", idx: idx, tags: currentTags, page: currentPage });
+
+  const mediaEl = $("d-media");
+  mediaEl.innerHTML = "";
+  const fileUrl = fixUrl(p.file_url);
+  if (fileUrl.includes(".mp4") || fileUrl.includes(".webm")) {
+    const vid = document.createElement("video");
+    vid.src = fileUrl;
+    vid.controls = true;
+    vid.loop = true;
+    mediaEl.appendChild(vid);
+  } else {
+    const img = document.createElement("img");
+    img.src = fileUrl;
+    img.alt = "";
+    mediaEl.appendChild(img);
+  }
+
+  const meta = $("d-meta");
+  meta.innerHTML = `ID: ${p.id} | Score: ${p.score} | Rating: <b>${p.rating}</b>`;
+  if (p.source) meta.innerHTML += ` | <a href="${p.source}" target="_blank">Source</a>`;
+  if (p.artist) meta.innerHTML += ` | Artiste: ${p.artist}`;
+  if (p.comment_count) meta.innerHTML += ` | ${p.comment_count} com.`;
+
+  renderTags(p);
+
+  $("prev-btn").disabled = idx <= 0;
+  $("next-btn").disabled = idx >= results.length - 1;
+  q2.value = "";
+}
+
+function navPost(dir) {
+  const newIdx = currentIdx + dir;
+  if (newIdx < 0 || newIdx >= results.length) return;
+  showPost(newIdx, true);
+}
+
+function showGrid(push) {
+  $("detail").style.display = "none";
+  $("search-view").style.display = "block";
+  if (push) pushState({ view: "grid", tags: currentTags, page: currentPage });
+}
+
+// Enter sur la recherche du détail
+q2.addEventListener("keydown", e => {
+  if (e.key === "Enter") {
+    suggestions2.style.display = "none";
+    currentTags = q2.value.trim();
+    if (!currentTags) return;
+    q.value = currentTags;
+    currentPage = 0;
+    loadPage(0).then(() => {
+      showGrid(true);
+      replaceState({ view: "grid", tags: currentTags, page: 0 });
+    });
+  }
+});
+
+document.addEventListener("click", e => {
+  if (!e.target.closest(".search-wrap") && !e.target.closest(".detail-search")) {
+    suggestions.style.display = "none";
+    suggestions2.style.display = "none";
+  }
+});
+
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape" && $("lightbox").style.display === "flex") closeLightbox();
+});
+</script>
+</body>
+</html>   
