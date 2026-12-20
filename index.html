@@ -20,7 +20,7 @@ header h1{font-size:16px;color:#e94560}
 #grid{display:flex;flex-wrap:wrap;gap:4px;padding:0 8px 8px}
 #grid a{flex:1 1 calc(25% - 4px);min-width:100px;max-width:calc(25% - 4px);height:160px;overflow:hidden;border-radius:3px;background:#0f3460;display:flex;align-items:center;justify-content:center}
 #grid img{max-width:100%;max-height:100%;object-fit:contain;display:block}
-#grid .img-err{color:#e94560;font-size:11px;text-align:center;padding:8px}
+#grid .img-err{color:#e94560;font-size:10px;text-align:center;padding:4px}
 #pagination{display:flex;justify-content:center;gap:4px;padding:8px;flex-wrap:wrap}
 #pagination button{padding:6px 10px;border:1px solid #333;background:#0f3460;color:#ccc;border-radius:4px;cursor:pointer;font-size:13px}
 #pagination button.on{border-color:#e94560;color:#e94560}
@@ -32,7 +32,6 @@ header h1{font-size:16px;color:#e94560}
 #suggestions2{position:absolute;left:0;right:0;top:48px;background:#16213e;border:1px solid #333;border-radius:0 0 6px 6px;max-height:200px;overflow-y:auto;display:none;z-index:20}
 #suggestions2 div{padding:8px 12px;cursor:pointer}
 #suggestions2 div:hover,#suggestions2 div.sel{background:#0f3460}
-#d-media{position:relative}
 #d-media img,#d-media video{width:100%;height:auto;display:block;background:#000;border-radius:6px}
 #d-media .img-err{color:#e94560;text-align:center;padding:40px;font-size:14px}
 #detail .meta{margin:10px 0;font-size:13px;color:#aaa}
@@ -92,8 +91,8 @@ header h1{font-size:16px;color:#e94560}
 
 <script>
 // ====== CONFIG ======
-const API_KEY = "e4c128cfeb35665ba8605f542f13066e6e8961f099da2b4f828ee6d462207591c3bf17b54176312f342d726413354cf3c836db84b204bce03675511f356fc0ad";
-const USER_ID = "7201102";
+const API_KEY = "TA_CLE_ICI";
+const USER_ID = "TON_ID_ICI";
 const BASE = "https://api.rule34.xxx/index.php";
 const AUTOCOMPLETE = "https://api.rule34.xxx/autocomplete.php";
 // ====================
@@ -108,350 +107,276 @@ const $ = id => document.getElementById(id);
 const grid = $("grid"), status = $("status"), q = $("q"), q2 = $("q2");
 const suggestions = $("suggestions"), suggestions2 = $("suggestions2");
 
-// Type int → CSS class (d'après la doc API rule34)
-const TYPE_MAP = {
-  0: "general", 1: "artist", 2: "character", 3: "species",
-  4: "other", 5: "other", 6: "other",
-  7: "character", 8: "character", 9: "character", 10: "character",
-  11: "character", 12: "character", 13: "character", 14: "character", 15: "character"
-};
-
 function fixUrl(url) {
   if (!url) return "";
   if (url.includes(".mp4") || url.includes(".webm")) {
-    return url.replace("api-cdn-mp4.rule34.xxx", "webm.rule34.xxx")
-              .replace("api-cdn.rule34.xxx", "webm.rule34.xxx");
+    return url.replace("api-cdn-mp4.rule34.xxx","webm.rule34.xxx")
+              .replace("api-cdn.rule34.xxx","webm.rule34.xxx");
   }
-  return url.replace("api-cdn.rule34.xxx", "wimg.rule34.xxx");
+  return url.replace("api-cdn.rule34.xxx","wimg.rule34.xxx");
 }
 
-function showStatus(msg, isErr) {
-  status.textContent = msg;
-  status.className = isErr ? "err" : "";
-  status.style.display = "block";
+// Retourne la meilleure URL pour l'affichage détail
+// sample_url = 1000px (fiable sur CDN), file_url = original (peut être indispo)
+function getDetailUrl(p) {
+  const sample = fixUrl(p.sample_url);
+  const file = fixUrl(p.file_url);
+  // Si sample_url existe, on l'utilise (fiable, qualité suffisante)
+  if (sample) return sample;
+  return file;
 }
-function hideStatus() { status.style.display = "none"; status.className = ""; }
+
+function showStatus(msg,isErr){status.textContent=msg;status.className=isErr?"err":"";status.style.display="block";}
+function hideStatus(){status.style.display="none";status.className="";}
 
 // ====== HISTORY API ======
-function pushState(state) { try { history.pushState(state, ""); } catch(e) {} }
-function replaceState(state) { try { history.replaceState(state, ""); } catch(e) {} }
-window.addEventListener("popstate", (e) => {
-  const state = e.state || { view: "grid" };
-  if (state.view === "post" && state.idx !== undefined) {
-    showPost(state.idx, false);
-  } else {
-    showGrid(false);
-  }
+function pushState(s){try{history.pushState(s,"")}catch(e){}}
+function replaceState(s){try{history.replaceState(s,"")}catch(e){}}
+window.addEventListener("popstate",e=>{
+  const s=e.state||{view:"grid"};
+  if(s.view==="post"&&s.idx!==undefined) showPost(s.idx,false);
+  else showGrid(false);
 });
-replaceState({ view: "grid" });
+replaceState({view:"grid"});
 
 // --- Autocomplete ---
-let acTimer = null, acIdx = -1;
-
-function bindAutocomplete(input, sugDiv) {
-  input.addEventListener("input", () => {
+let acTimer=null,acIdx=-1;
+function bindAutocomplete(input,sugDiv){
+  input.addEventListener("input",()=>{
     clearTimeout(acTimer);
-    const val = input.value.trim();
-    if (val.length < 2) { sugDiv.style.display = "none"; return; }
-    acTimer = setTimeout(() => fetchSuggestions(val, input, sugDiv), 300);
+    const v=input.value.trim();
+    if(v.length<2){sugDiv.style.display="none";return;}
+    acTimer=setTimeout(()=>fetchSuggestions(v,input,sugDiv),300);
   });
-  input.addEventListener("keydown", e => {
-    const items = sugDiv.querySelectorAll("div");
-    if (e.key === "ArrowDown" && items.length) { acIdx = Math.min(acIdx+1, items.length-1); hlSug(items); }
-    else if (e.key === "ArrowUp" && items.length) { acIdx = Math.max(acIdx-1, 0); hlSug(items); }
-    else if (e.key === "Enter") {
+  input.addEventListener("keydown",e=>{
+    const items=sugDiv.querySelectorAll("div");
+    if(e.key==="ArrowDown"&&items.length){acIdx=Math.min(acIdx+1,items.length-1);hlSug(items);}
+    else if(e.key==="ArrowUp"&&items.length){acIdx=Math.max(acIdx-1,0);hlSug(items);}
+    else if(e.key==="Enter"){
       e.preventDefault();
-      if (acIdx >= 0 && items[acIdx]) { input.value = items[acIdx].dataset.tag; sugDiv.style.display="none"; doSearch(); }
-      else { sugDiv.style.display="none"; doSearch(); }
+      if(acIdx>=0&&items[acIdx]){input.value=items[acIdx].dataset.tag;sugDiv.style.display="none";doSearch();}
+      else{sugDiv.style.display="none";doSearch();}
     }
-    else if (e.key === "Escape") { sugDiv.style.display="none"; }
+    else if(e.key==="Escape")sugDiv.style.display="none";
   });
 }
-bindAutocomplete(q, suggestions);
-bindAutocomplete(q2, suggestions2);
+bindAutocomplete(q,suggestions);
+bindAutocomplete(q2,suggestions2);
+function hlSug(items){items.forEach((el,i)=>el.classList.toggle("sel",i===acIdx));}
 
-function hlSug(items) { items.forEach((el,i)=>el.classList.toggle("sel",i===acIdx)); }
-
-async function fetchSuggestions(prefix, input, sugDiv) {
-  try {
-    const r = await fetch(`${AUTOCOMPLETE}?q=${encodeURIComponent(prefix)}&api_key=${API_KEY}&user_id=${USER_ID}`);
-    if (!r.ok) { sugDiv.style.display="none"; return; }
-    const data = await r.json();
-    if (!Array.isArray(data) || !data.length) { sugDiv.style.display="none"; return; }
-    acIdx = -1;
-    sugDiv.innerHTML = data.slice(0,10).map(t => {
-      const label = typeof t === "string" ? t : (t.label || t.name || t);
-      const val = typeof t === "string" ? t : (t.value || t.name || t);
+async function fetchSuggestions(prefix,input,sugDiv){
+  try{
+    const r=await fetch(`${AUTOCOMPLETE}?q=${encodeURIComponent(prefix)}&api_key=${API_KEY}&user_id=${USER_ID}`);
+    if(!r.ok){sugDiv.style.display="none";return;}
+    const data=await r.json();
+    if(!Array.isArray(data)||!data.length){sugDiv.style.display="none";return;}
+    acIdx=-1;
+    sugDiv.innerHTML=data.slice(0,10).map(t=>{
+      const label=typeof t==="string"?t:(t.label||t.name||t);
+      const val=typeof t==="string"?t:(t.value||t.name||t);
       return `<div data-tag="${val.replace(/"/g,'&quot;')}">${label}</div>`;
     }).join("");
-    sugDiv.querySelectorAll("div").forEach(el => {
-      el.addEventListener("click", () => {
-        input.value = el.dataset.tag;
-        sugDiv.style.display="none";
-        doSearch();
-      });
+    sugDiv.querySelectorAll("div").forEach(el=>{
+      el.addEventListener("click",()=>{input.value=el.dataset.tag;sugDiv.style.display="none";doSearch();});
     });
-    sugDiv.style.display = "block";
-  } catch(e) { sugDiv.style.display="none"; }
+    sugDiv.style.display="block";
+  }catch(e){sugDiv.style.display="none";}
 }
 
 // --- Search ---
-async function doSearch() {
-  currentTags = q.value.trim();
-  if (!currentTags) { showStatus("Entre au moins un tag", true); return; }
-  currentPage = 0;
+async function doSearch(){
+  currentTags=q.value.trim();
+  if(!currentTags){showStatus("Entre au moins un tag",true);return;}
+  currentPage=0;
   await loadPage(0);
-  replaceState({ view: "grid", tags: currentTags, page: 0 });
+  replaceState({view:"grid",tags:currentTags,page:0});
 }
-async function doHot() {
-  currentTags = "score:>50";
-  q.value = "score:>50";
-  currentPage = 0;
-  await loadPage(0);
-  replaceState({ view: "grid", tags: currentTags, page: 0 });
-}
-async function doTrending() {
-  currentTags = "score:>200";
-  q.value = "score:>200";
-  currentPage = 0;
-  await loadPage(0);
-  replaceState({ view: "grid", tags: currentTags, page: 0 });
-}
+async function doHot(){currentTags="score:>50";q.value="score:>50";currentPage=0;await loadPage(0);replaceState({view:"grid",tags:currentTags,page:0});}
+async function doTrending(){currentTags="score:>200";q.value="score:>200";currentPage=0;await loadPage(0);replaceState({view:"grid",tags:currentTags,page:0});}
 
-// --- Load page (avec fields=tag_info pour les types de tags) ---
-async function loadPage(page) {
+// --- Load page ---
+async function loadPage(page){
   showStatus("Chargement...");
-  grid.innerHTML = "";
-  $("pagination").innerHTML = "";
-  try {
-    const pid = page * LIMIT;
-    const url = `${BASE}?page=dapi&s=post&q=index&tags=${encodeURIComponent(currentTags)}&limit=${LIMIT}&pid=${pid}&json=1&fields=tag_info&api_key=${API_KEY}&user_id=${USER_ID}`;
-    const r = await fetch(url);
-    if (!r.ok) throw new Error(`HTTP ${r.status}`);
-    const text = await r.text();
+  grid.innerHTML="";
+  $("pagination").innerHTML="";
+  try{
+    const pid=page*LIMIT;
+    const url=`${BASE}?page=dapi&s=post&q=index&tags=${encodeURIComponent(currentTags)}&limit=${LIMIT}&pid=${pid}&json=1&api_key=${API_KEY}&user_id=${USER_ID}`;
+    const r=await fetch(url);
+    if(!r.ok)throw new Error(`HTTP ${r.status}`);
+    const text=await r.text();
     let data;
-    try { data = JSON.parse(text); }
-    catch(e) { throw new Error("Réponse non-JSON: " + text.substring(0, 100)); }
-    if (data.success === "false" || data.success === false) {
-      throw new Error(data.message || "Erreur API");
-    }
-    results = Array.isArray(data) ? data : (data.posts || []);
-    currentPage = page;
-    if (!results.length) { hideStatus(); return; }
+    try{data=JSON.parse(text);}catch(e){throw new Error("Non-JSON: "+text.substring(0,100));}
+    if(data.success==="false"||data.success===false)throw new Error(data.message||"Erreur API");
+    results=Array.isArray(data)?data:(data.posts||[]);
+    currentPage=page;
+    if(!results.length){hideStatus();return;}
     hideStatus();
     renderGrid();
-    renderPagination(page, results.length);
-  } catch(e) {
-    showStatus("Erreur: " + e.message, true);
-  }
+    renderPagination(page,results.length);
+  }catch(e){showStatus("Erreur: "+e.message,true);}
 }
 
-function renderPagination(page, count) {
-  const pag = $("pagination");
-  pag.innerHTML = "";
-  if (page > 0) {
-    const prev = document.createElement("button");
-    prev.textContent = "←";
-    prev.addEventListener("click", () => loadPage(page - 1));
-    pag.appendChild(prev);
+function renderPagination(page,count){
+  const pag=$("pagination");pag.innerHTML="";
+  if(page>0){const b=document.createElement("button");b.textContent="←";b.addEventListener("click",()=>loadPage(page-1));pag.appendChild(b);}
+  const start=Math.max(0,Math.floor(page/5)*5);
+  const end=Math.min(10,start+5);
+  for(let i=start;i<end;i++){
+    const b=document.createElement("button");b.textContent=i+1;
+    if(i===page)b.className="on";
+    b.addEventListener("click",()=>loadPage(i));
+    pag.appendChild(b);
   }
-  const startPage = Math.max(0, Math.floor(page / 5) * 5);
-  const endPage = Math.min(10, startPage + 5);
-  for (let i = startPage; i < endPage; i++) {
-    const btn = document.createElement("button");
-    btn.textContent = i + 1;
-    if (i === page) btn.className = "on";
-    btn.addEventListener("click", () => loadPage(i));
-    pag.appendChild(btn);
-  }
-  if (count >= LIMIT) {
-    const next = document.createElement("button");
-    next.textContent = "→";
-    next.addEventListener("click", () => loadPage(page + 1));
-    pag.appendChild(next);
-  }
+  if(count>=LIMIT){const b=document.createElement("button");b.textContent="→";b.addEventListener("click",()=>loadPage(page+1));pag.appendChild(b);}
 }
 
-function renderGrid() {
-  grid.innerHTML = "";
-  results.forEach((p, i) => {
-    const a = document.createElement("a");
-    a.href = "javascript:void(0)";
-    a.addEventListener("click", () => showPost(i, true));
-    const img = document.createElement("img");
-    img.src = fixUrl(p.preview_url || p.sample_url || p.file_url);
-    img.loading = "lazy";
-    img.alt = "";
-    img.onerror = function() {
-      this.parentElement.innerHTML = '<div class="img-err">Image<br>indisponible</div>';
+function renderGrid(){
+  grid.innerHTML="";
+  results.forEach((p,i)=>{
+    const a=document.createElement("a");
+    a.href="javascript:void(0)";
+    a.addEventListener("click",()=>showPost(i,true));
+    const src=fixUrl(p.preview_url||p.sample_url||p.file_url);
+    const img=document.createElement("img");
+    img.loading="lazy";
+    img.alt="";
+    img.src=src;
+    img.onerror=function(){
+      a.innerHTML='<div class="img-err">Indispo</div>';
     };
     a.appendChild(img);
     grid.appendChild(a);
   });
 }
 
-// --- Tag types : extraire depuis tag_info dans la réponse du post ---
-function getTagTypesFromPost(p) {
-  // fields=tag_info renvoie un objet tag_info dans le post
-  // Format attendu : { "tag_name": type_int, ... } ou array
-  const typeMap = {};
-  if (p.tag_info) {
-    if (Array.isArray(p.tag_info)) {
-      p.tag_info.forEach(t => {
-        if (t.name !== undefined) {
-          typeMap[t.name] = TYPE_MAP[parseInt(t.type)] || "general";
-        }
-      });
-    } else if (typeof p.tag_info === "object") {
-      Object.keys(p.tag_info).forEach(tag => {
-        typeMap[tag] = TYPE_MAP[parseInt(p.tag_info[tag])] || "general";
-      });
-    }
-  }
-  return typeMap;
-}
+// --- Tags (fallback: artiste en rouge, reste en bleu) ---
+function renderTags(p){
+  const tagsEl=$("tags");
+  tagsEl.innerHTML="";
+  const allTags=(p.tags||"").split(" ").filter(t=>t);
 
-function renderTags(p) {
-  const tagsEl = $("tags");
-  tagsEl.innerHTML = "";
-  const allTags = (p.tags || "").split(" ").filter(t => t);
-
-  // Récupérer les types depuis tag_info (si présent dans la réponse)
-  const typeMap = getTagTypesFromPost(p);
-
-  const groups = { character: [], artist: [], species: [], general: [], other: [] };
-  allTags.forEach(t => {
-    let type = "general";
-    if (typeMap[t]) type = typeMap[t];
-    else if (p.artist && t.toLowerCase() === p.artist.toLowerCase()) type = "artist";
-    if (!groups[type]) type = "general";
+  const groups={character:[],artist:[],species:[],general:[],other:[]};
+  allTags.forEach(t=>{
+    let type="general";
+    if(p.artist&&t.toLowerCase()===p.artist.toLowerCase())type="artist";
     groups[type].push(t);
   });
 
-  Object.keys(groups).forEach(k => groups[k].sort((a,b) => a.toLowerCase().localeCompare(b.toLowerCase())));
+  Object.keys(groups).forEach(k=>groups[k].sort((a,b)=>a.toLowerCase().localeCompare(b.toLowerCase())));
 
-  const order = [
-    { key: "character", label: "Personnages" },
-    { key: "artist", label: "Artistes" },
-    { key: "species", label: "Espèces" },
-    { key: "general", label: "Général" },
-    { key: "other", label: "Autre" }
+  const order=[
+    {key:"character",label:"Personnages"},
+    {key:"artist",label:"Artistes"},
+    {key:"species",label:"Espèces"},
+    {key:"general",label:"Général"},
+    {key:"other",label:"Autre"}
   ];
 
-  order.forEach(({ key, label }) => {
-    if (!groups[key].length) return;
-    const div = document.createElement("div");
-    div.className = "tag-group";
-    div.textContent = label;
+  order.forEach(({key,label})=>{
+    if(!groups[key].length)return;
+    const div=document.createElement("div");
+    div.className="tag-group";
+    div.textContent=label;
     tagsEl.appendChild(div);
-    groups[key].forEach(t => {
-      const a = document.createElement("a");
-      a.href = "javascript:void(0)";
-      a.textContent = t;
-      a.className = "tag-" + key;
-      a.addEventListener("click", () => {
-        q.value = t;
-        q2.value = "";
-        showGrid(true);
-        doSearch();
+    groups[key].forEach(t=>{
+      const a=document.createElement("a");
+      a.href="javascript:void(0)";
+      a.textContent=t;
+      a.className="tag-"+key;
+      a.addEventListener("click",()=>{
+        q.value=t;q2.value="";
+        showGrid(true);doSearch();
       });
       tagsEl.appendChild(a);
     });
   });
 }
 
-// --- Ouvrir l'image dans un nouvel onglet ---
-function openImage() {
-  const p = results[currentIdx];
-  const fileUrl = fixUrl(p.file_url);
-  window.open(fileUrl, "_blank");
+// --- Ouvrir image dans nouvel onglet ---
+function openImage(){
+  const p=results[currentIdx];
+  window.open(getDetailUrl(p),"_blank");
 }
 
 // --- Post Detail ---
-function showPost(idx, push) {
-  currentIdx = idx;
-  const p = results[idx];
-  $("detail").style.display = "block";
-  $("search-view").style.display = "none";
+function showPost(idx,push){
+  currentIdx=idx;
+  const p=results[idx];
+  $("detail").style.display="block";
+  $("search-view").style.display="none";
   window.scrollTo(0,0);
+  if(push)pushState({view:"post",idx:idx,tags:currentTags,page:currentPage});
 
-  if (push) pushState({ view: "post", idx: idx, tags: currentTags, page: currentPage });
+  const mediaEl=$("d-media");
+  mediaEl.innerHTML="";
 
-  const mediaEl = $("d-media");
-  mediaEl.innerHTML = "";
-  const fileUrl = fixUrl(p.file_url);
-  if (fileUrl.includes(".mp4") || fileUrl.includes(".webm")) {
-    const vid = document.createElement("video");
-    vid.src = fileUrl;
-    vid.controls = true;
-    vid.loop = true;
-    vid.onerror = function() {
-      mediaEl.innerHTML = '<div class="img-err">Vidéo indisponible</div>';
+  const detailUrl=getDetailUrl(p);
+  const fallbackUrl=fixUrl(p.file_url);
+
+  if(detailUrl.includes(".mp4")||detailUrl.includes(".webm")){
+    const vid=document.createElement("video");
+    vid.src=detailUrl;vid.controls=true;vid.loop=true;
+    vid.onerror=function(){
+      mediaEl.innerHTML='<div class="img-err">Vidéo indisponible</div>';
     };
     mediaEl.appendChild(vid);
   } else {
-    const img = document.createElement("img");
-    img.src = fileUrl;
-    img.alt = "";
-    img.onerror = function() {
-      // Fallback : essayer le domaine original
-      const fallback = p.file_url;
-      if (fallback && fallback !== fileUrl) {
-        img.src = fallback;
-        img.onerror = function() {
-          mediaEl.innerHTML = '<div class="img-err">Image indisponible<br>(supprimée ou CDN down)</div>';
+    const img=document.createElement("img");
+    img.alt="";
+    img.src=detailUrl;
+    img.onerror=function(){
+      // Fallback: essayer file_url si on a utilisé sample_url
+      if(fallbackUrl&&fallbackUrl!==detailUrl){
+        img.src=fallbackUrl;
+        img.onerror=function(){
+          mediaEl.innerHTML='<div class="img-err">Image indisponible</div>';
         };
       } else {
-        mediaEl.innerHTML = '<div class="img-err">Image indisponible<br>(supprimée ou CDN down)</div>';
+        mediaEl.innerHTML='<div class="img-err">Image indisponible</div>';
       }
     };
     mediaEl.appendChild(img);
   }
 
-  const meta = $("d-meta");
-  meta.innerHTML = `ID: ${p.id} | Score: ${p.score} | Rating: <b>${p.rating}</b>`;
-  if (p.source) meta.innerHTML += ` | <a href="${p.source}" target="_blank">Source</a>`;
-  if (p.artist) meta.innerHTML += ` | Artiste: ${p.artist}`;
-  if (p.comment_count) meta.innerHTML += ` | ${p.comment_count} com.`;
+  const meta=$("d-meta");
+  meta.innerHTML=`ID: ${p.id} | Score: ${p.score} | Rating: <b>${p.rating}</b>`;
+  if(p.source)meta.innerHTML+=` | <a href="${p.source}" target="_blank">Source</a>`;
+  if(p.artist)meta.innerHTML+=` | Artiste: ${p.artist}`;
+  if(p.comment_count)meta.innerHTML+=` | ${p.comment_count} com.`;
 
   renderTags(p);
-
-  $("prev-btn").disabled = idx <= 0;
-  $("next-btn").disabled = idx >= results.length - 1;
-  q2.value = "";
+  $("prev-btn").disabled=idx<=0;
+  $("next-btn").disabled=idx>=results.length-1;
+  q2.value="";
 }
 
-function navPost(dir) {
-  const newIdx = currentIdx + dir;
-  if (newIdx < 0 || newIdx >= results.length) return;
-  showPost(newIdx, true);
+function navPost(dir){
+  const n=currentIdx+dir;
+  if(n<0||n>=results.length)return;
+  showPost(n,true);
 }
 
-function showGrid(push) {
-  $("detail").style.display = "none";
-  $("search-view").style.display = "block";
-  if (push) pushState({ view: "grid", tags: currentTags, page: currentPage });
+function showGrid(push){
+  $("detail").style.display="none";
+  $("search-view").style.display="block";
+  if(push)pushState({view:"grid",tags:currentTags,page:currentPage});
 }
 
-// Enter sur la recherche du détail
-q2.addEventListener("keydown", e => {
-  if (e.key === "Enter") {
-    suggestions2.style.display = "none";
-    currentTags = q2.value.trim();
-    if (!currentTags) return;
-    q.value = currentTags;
-    currentPage = 0;
-    loadPage(0).then(() => {
-      showGrid(true);
-      replaceState({ view: "grid", tags: currentTags, page: 0 });
-    });
+q2.addEventListener("keydown",e=>{
+  if(e.key==="Enter"){
+    suggestions2.style.display="none";
+    currentTags=q2.value.trim();
+    if(!currentTags)return;
+    q.value=currentTags;currentPage=0;
+    loadPage(0).then(()=>{showGrid(true);replaceState({view:"grid",tags:currentTags,page:0});});
   }
 });
 
-document.addEventListener("click", e => {
-  if (!e.target.closest(".search-wrap") && !e.target.closest(".detail-search")) {
-    suggestions.style.display = "none";
-    suggestions2.style.display = "none";
+document.addEventListener("click",e=>{
+  if(!e.target.closest(".search-wrap")&&!e.target.closest(".detail-search")){
+    suggestions.style.display="none";
+    suggestions2.style.display="none";
   }
 });
 </script>
