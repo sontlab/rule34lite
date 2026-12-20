@@ -21,6 +21,7 @@ header h1{font-size:16px;color:#e94560}
 .options select:focus{border-color:#e94560}
 .filters{display:flex;gap:6px;padding:0 12px 8px}
 .filters button{flex:1;padding:6px;border:1px solid #333;background:#0f3460;color:#ccc;border-radius:4px;cursor:pointer;font-size:13px}
+#home-img{width:100%;max-width:600px;display:block;margin:40px auto;opacity:.8}
 #grid{display:flex;flex-wrap:wrap;gap:4px;padding:0 8px 8px}
 #grid a{flex:1 1 calc(25% - 4px);min-width:100px;max-width:calc(25% - 4px);height:160px;overflow:hidden;border-radius:3px;background:#0f3460;display:flex;align-items:center;justify-content:center}
 #grid img{max-width:100%;max-height:100%;object-fit:contain;display:block}
@@ -78,6 +79,7 @@ header h1{font-size:16px;color:#e94560}
 <button onclick="doTrending()">Trending</button>
 </div>
 <div id="status"></div>
+<img id="home-img" src="https://rule34.xxx/images/headerru.png?v2" referrerpolicy="no-referrer" alt="">
 <div id="grid"></div>
 <div id="pagination"></div>
 </div>
@@ -110,14 +112,16 @@ let currentIdx = -1;
 let currentTags = "";
 let currentPage = 0;
 let LIMIT = 100;
+let hasSearched = false;
 
 const $ = id => document.getElementById(id);
 const grid = $("grid"), status = $("status"), q = $("q"), q2 = $("q2");
 const suggestions = $("suggestions"), suggestions2 = $("suggestions2");
+const homeImg = $("home-img");
 
 // Re-search when sort or AI filter changes
-$("no-ai").addEventListener("change",()=>{ if(currentTags) doSearch(); });
-$("sort-mode").addEventListener("change",()=>{ if(currentTags) doSearch(); });
+$("no-ai").addEventListener("change",()=>{ if(hasSearched) doSearch(); });
+$("sort-mode").addEventListener("change",()=>{ if(hasSearched) doSearch(); });
 
 function fixUrl(url) {
   if (!url) return "";
@@ -143,15 +147,29 @@ function buildQuery(baseTags) {
 function showStatus(msg,isErr){status.textContent=msg;status.className=isErr?"err":"";status.style.display="block";}
 function hideStatus(){status.style.display="none";status.className="";}
 
+function showHomeImg(){homeImg.style.display=hasSearched?"none":"block";}
+
 // ====== HISTORY API ======
 function pushState(s){try{history.pushState(s,"")}catch(e){}}
 function replaceState(s){try{history.replaceState(s,"")}catch(e){}}
 window.addEventListener("popstate",e=>{
-  const s=e.state||{view:"grid"};
-  if(s.view==="post"&&s.idx!==undefined) showPost(s.idx,false);
-  else showGrid(false);
+  const s=e.state||{view:"grid",tags:"",page:0};
+  if(s.view==="post"&&s.idx!==undefined){
+    showPost(s.idx,false);
+  } else {
+    showGrid(false);
+    // Restore search state from history
+    if(s.tags!==undefined&&s.tags!==currentTags){
+      currentTags=s.tags;
+      q.value=s.tags;
+      hasSearched=!!s.tags;
+      showHomeImg();
+      if(hasSearched) loadPage(s.page||0);
+      else { grid.innerHTML=""; $("pagination").innerHTML=""; results=[]; }
+    }
+  }
 });
-replaceState({view:"grid"});
+replaceState({view:"grid",tags:"",page:0});
 
 // --- Autocomplete ---
 let acTimer=null,acIdx=-1;
@@ -201,12 +219,24 @@ async function fetchSuggestions(prefix,input,sugDiv){
 async function doSearch(){
   currentTags=q.value.trim();
   if(!currentTags){showStatus("Entre au moins un tag",true);return;}
+  hasSearched=true;
+  showHomeImg();
   currentPage=0;
   await loadPage(0);
-  replaceState({view:"grid",tags:currentTags,page:0});
+  pushState({view:"grid",tags:currentTags,page:0});
 }
-async function doHot(){currentTags="score:>50";q.value="score:>50";currentPage=0;await loadPage(0);replaceState({view:"grid",tags:currentTags,page:0});}
-async function doTrending(){currentTags="score:>200";q.value="score:>200";currentPage=0;await loadPage(0);replaceState({view:"grid",tags:currentTags,page:0});}
+async function doHot(){
+  currentTags="score:>50";q.value="score:>50";
+  hasSearched=true;showHomeImg();
+  currentPage=0;await loadPage(0);
+  pushState({view:"grid",tags:currentTags,page:0});
+}
+async function doTrending(){
+  currentTags="time:>1month sort:score";q.value="time:>1month sort:score";
+  hasSearched=true;showHomeImg();
+  currentPage=0;await loadPage(0);
+  pushState({view:"grid",tags:currentTags,page:0});
+}
 
 // --- Load page ---
 async function loadPage(page){
@@ -270,10 +300,7 @@ function renderTags(p){
   tagsEl.innerHTML="";
   const allTags=(p.tags||"").split(" ").filter(t=>t);
   allTags.sort((a,b)=>a.toLowerCase().localeCompare(b.toLowerCase()));
-
-  // Best-effort: check if tag name matches p.artist (split by comma for multi-artist)
   const artistSet=new Set((p.artist||"").split(",").map(s=>s.trim().toLowerCase()).filter(Boolean));
-
   allTags.forEach(t=>{
     const a=document.createElement("a");
     a.href="javascript:void(0)";
@@ -339,8 +366,11 @@ function showPost(idx,push){
     mediaEl.appendChild(img);
   }
 
+  // Meta with date
+  const dateStr=p.created?new Date(p.created*1000).toLocaleDateString("fr-FR",{day:"2-digit",month:"short",year:"numeric"}):"";
   const meta=$("d-meta");
   meta.innerHTML=`ID: ${p.id} | Score: ${p.score} | Rating: <b>${p.rating}</b>`;
+  if(dateStr)meta.innerHTML+=` | 📅 ${dateStr}`;
   if(p.source)meta.innerHTML+=` | <a href="${p.source}" target="_blank">Source</a>`;
   if(p.artist)meta.innerHTML+=` | Artiste: ${p.artist}`;
   if(p.comment_count)meta.innerHTML+=` | ${p.comment_count} com.`;
@@ -369,7 +399,8 @@ q2.addEventListener("keydown",e=>{
     currentTags=q2.value.trim();
     if(!currentTags)return;
     q.value=currentTags;currentPage=0;
-    loadPage(0).then(()=>{showGrid(true);replaceState({view:"grid",tags:currentTags,page:0});});
+    hasSearched=true;showHomeImg();
+    loadPage(0).then(()=>{showGrid(true);});
   }
 });
 
