@@ -232,6 +232,7 @@ function renderGrid(){
     const img=document.createElement("img");
     img.loading="lazy";
     img.alt="";
+    img.referrerPolicy="no-referrer";
     img.src=src;
     img.onerror=function(){a.innerHTML='<div class="img-err">Indispo</div>';};
     a.appendChild(img);
@@ -240,9 +241,6 @@ function renderGrid(){
 }
 
 // --- Tags ---
-// L'API ne renvoie PAS les types de tags.
-// Seule info fiable : p.artist (nom de l'artiste).
-// → Artiste en rouge en premier, reste en bleu trié alpha.
 function renderTags(p){
   const tagsEl=$("tags");
   tagsEl.innerHTML="";
@@ -261,7 +259,6 @@ function renderTags(p){
   artistTags.sort((a,b)=>a.toLowerCase().localeCompare(b.toLowerCase()));
   generalTags.sort((a,b)=>a.toLowerCase().localeCompare(b.toLowerCase()));
 
-  // Section Artiste (rouge, en premier)
   if(artistTags.length){
     const div=document.createElement("div");
     div.className="tag-group";
@@ -277,7 +274,6 @@ function renderTags(p){
     });
   }
 
-  // Section Général (bleu)
   if(generalTags.length){
     const div=document.createElement("div");
     div.className="tag-group";
@@ -313,22 +309,37 @@ function showPost(idx,push){
   mediaEl.innerHTML="";
   const detailUrl=getDetailUrl(p);
   const fallbackUrl=fixUrl(p.file_url);
+  const lastResort=fixUrl(p.preview_url);
 
   if(detailUrl.includes(".mp4")||detailUrl.includes(".webm")){
     const vid=document.createElement("video");
     vid.src=detailUrl;vid.controls=true;vid.loop=true;
+    vid.referrerPolicy="no-referrer";
     vid.onerror=function(){mediaEl.innerHTML='<div class="img-err">Vidéo indisponible</div>';};
     mediaEl.appendChild(vid);
   } else {
     const img=document.createElement("img");
     img.alt="";
+    img.referrerPolicy="no-referrer";
     img.src=detailUrl;
     img.onerror=function(){
       if(fallbackUrl&&fallbackUrl!==detailUrl){
         img.src=fallbackUrl;
-        img.onerror=function(){mediaEl.innerHTML='<div class="img-err">Image indisponible</div>';};
+        img.onerror=function(){
+          if(lastResort&&lastResort!==detailUrl&&lastResort!==fallbackUrl){
+            img.src=lastResort;
+            img.onerror=function(){mediaEl.innerHTML='<div class="img-err">Image indisponible</div>';};
+          } else {
+            mediaEl.innerHTML='<div class="img-err">Image indisponible</div>';
+          }
+        };
       } else {
-        mediaEl.innerHTML='<div class="img-err">Image indisponible</div>';
+        if(lastResort&&lastResort!==detailUrl){
+          img.src=lastResort;
+          img.onerror=function(){mediaEl.innerHTML='<div class="img-err">Image indisponible</div>';};
+        } else {
+          mediaEl.innerHTML='<div class="img-err">Image indisponible</div>';
+        }
       }
     };
     mediaEl.appendChild(img);
