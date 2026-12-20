@@ -30,6 +30,8 @@ header h1{font-size:16px;color:#e94560}
 #pagination button{padding:6px 10px;border:1px solid #333;background:#0f3460;color:#ccc;border-radius:4px;cursor:pointer;font-size:13px}
 #pagination button.on{border-color:#e94560;color:#e94560}
 #pagination button:active{background:#e94560;color:#fff}
+#pagination button:disabled{opacity:.3;pointer-events:none}
+#no-results{text-align:center;padding:30px;color:#888;display:none}
 #detail{display:none;padding:12px}
 .detail-search{position:relative;margin-bottom:10px}
 .detail-search input{width:100%;padding:10px 12px;font-size:15px;border:1px solid #333;border-radius:6px;background:#0f3460;color:#eee;outline:none}
@@ -81,6 +83,7 @@ header h1{font-size:16px;color:#e94560}
 <div id="status"></div>
 <img id="home-img" src="https://rule34.xxx/images/headerru.png?v2" referrerpolicy="no-referrer" alt="">
 <div id="grid"></div>
+<div id="no-results">Fin des résultats</div>
 <div id="pagination"></div>
 </div>
 
@@ -113,13 +116,14 @@ let currentTags = "";
 let currentPage = 0;
 let LIMIT = 100;
 let hasSearched = false;
+let maxPage = 0;
 
 const $ = id => document.getElementById(id);
 const grid = $("grid"), status = $("status"), q = $("q"), q2 = $("q2");
 const suggestions = $("suggestions"), suggestions2 = $("suggestions2");
 const homeImg = $("home-img");
+const noResults = $("no-results");
 
-// Re-search when sort or AI filter changes
 $("no-ai").addEventListener("change",()=>{ if(hasSearched) doSearch(); });
 $("sort-mode").addEventListener("change",()=>{ if(hasSearched) doSearch(); });
 
@@ -158,14 +162,13 @@ window.addEventListener("popstate",e=>{
     showPost(s.idx,false);
   } else {
     showGrid(false);
-    // Restore search state from history
     if(s.tags!==undefined&&s.tags!==currentTags){
       currentTags=s.tags;
       q.value=s.tags;
       hasSearched=!!s.tags;
       showHomeImg();
       if(hasSearched) loadPage(s.page||0);
-      else { grid.innerHTML=""; $("pagination").innerHTML=""; results=[]; }
+      else { grid.innerHTML=""; $("pagination").innerHTML=""; noResults.style.display="none"; results=[]; }
     }
   }
 });
@@ -222,19 +225,22 @@ async function doSearch(){
   hasSearched=true;
   showHomeImg();
   currentPage=0;
+  maxPage=0;
   await loadPage(0);
   pushState({view:"grid",tags:currentTags,page:0});
 }
 async function doHot(){
   currentTags="score:>50";q.value="score:>50";
   hasSearched=true;showHomeImg();
-  currentPage=0;await loadPage(0);
+  currentPage=0;maxPage=0;
+  await loadPage(0);
   pushState({view:"grid",tags:currentTags,page:0});
 }
 async function doTrending(){
-  currentTags="time:>1month sort:score";q.value="time:>1month sort:score";
+  currentTags="score:>50 sort:score";q.value="score:>50 sort:score";
   hasSearched=true;showHomeImg();
-  currentPage=0;await loadPage(0);
+  currentPage=0;maxPage=0;
+  await loadPage(0);
   pushState({view:"grid",tags:currentTags,page:0});
 }
 
@@ -243,6 +249,7 @@ async function loadPage(page){
   showStatus("Chargement...");
   grid.innerHTML="";
   $("pagination").innerHTML="";
+  noResults.style.display="none";
   try{
     const pid=page*LIMIT;
     const query=buildQuery(currentTags);
@@ -251,11 +258,16 @@ async function loadPage(page){
     if(!r.ok)throw new Error(`HTTP ${r.status}`);
     const text=await r.text();
     let data;
-    try{data=JSON.parse(text);}catch(e){throw new Error("Non-JSON: "+text.substring(0,100));}
+    try{data=JSON.parse(text);}catch(e){throw new Error("Réponse invalide de l'API");}
     if(data.success==="false"||data.success===false)throw new Error(data.message||"Erreur API");
     results=Array.isArray(data)?data:(data.posts||[]);
     currentPage=page;
-    if(!results.length){hideStatus();return;}
+    if(!results.length){
+      hideStatus();
+      noResults.style.display="block";
+      return;
+    }
+    if(page>maxPage)maxPage=page;
     hideStatus();
     renderGrid();
     renderPagination(page,results.length);
@@ -264,16 +276,47 @@ async function loadPage(page){
 
 function renderPagination(page,count){
   const pag=$("pagination");pag.innerHTML="";
-  if(page>0){const b=document.createElement("button");b.textContent="←";b.addEventListener("click",()=>loadPage(page-1));pag.appendChild(b);}
-  const start=Math.max(0,Math.floor(page/5)*5);
-  const end=Math.min(10,start+5);
+
+  // << (first page)
+  const bFirst=document.createElement("button");
+  bFirst.textContent="<<";
+  bFirst.disabled=(page===0);
+  bFirst.addEventListener("click",()=>loadPage(0));
+  pag.appendChild(bFirst);
+
+  // ← (previous)
+  if(page>0){
+    const b=document.createElement("button");
+    b.textContent="←";
+    b.addEventListener("click",()=>loadPage(page-1));
+    pag.appendChild(b);
+  }
+
+  // Page numbers (show up to 5 around current)
+  const start=Math.max(0,page-2);
+  const end=Math.min(maxPage+1,start+5);
   for(let i=start;i<end;i++){
-    const b=document.createElement("button");b.textContent=i+1;
+    const b=document.createElement("button");
+    b.textContent=i+1;
     if(i===page)b.className="on";
     b.addEventListener("click",()=>loadPage(i));
     pag.appendChild(b);
   }
-  if(count>=LIMIT){const b=document.createElement("button");b.textContent="→";b.addEventListener("click",()=>loadPage(page+1));pag.appendChild(b);}
+
+  // → (next)
+  if(count>=LIMIT){
+    const b=document.createElement("button");
+    b.textContent="→";
+    b.addEventListener("click",()=>loadPage(page+1));
+    pag.appendChild(b);
+  }
+
+  // >> (jump forward)
+  const bLast=document.createElement("button");
+  bLast.textContent=">>";
+  bLast.disabled=(count<LIMIT);
+  bLast.addEventListener("click",()=>loadPage(page+5));
+  pag.appendChild(bLast);
 }
 
 function renderGrid(){
@@ -294,7 +337,7 @@ function renderGrid(){
   });
 }
 
-// --- Tags (flat list, artist in red if matchable) ---
+// --- Tags ---
 function renderTags(p){
   const tagsEl=$("tags");
   tagsEl.innerHTML="";
@@ -311,7 +354,7 @@ function renderTags(p){
   });
 }
 
-// --- Ouvrir image dans nouvel onglet ---
+// --- Ouvrir image ---
 function openImage(){
   const p=results[currentIdx];
   window.open(getDetailUrl(p),"_blank");
@@ -366,7 +409,6 @@ function showPost(idx,push){
     mediaEl.appendChild(img);
   }
 
-  // Meta with date
   const dateStr=p.created?new Date(p.created*1000).toLocaleDateString("fr-FR",{day:"2-digit",month:"short",year:"numeric"}):"";
   const meta=$("d-meta");
   meta.innerHTML=`ID: ${p.id} | Score: ${p.score} | Rating: <b>${p.rating}</b>`;
@@ -398,7 +440,7 @@ q2.addEventListener("keydown",e=>{
     suggestions2.style.display="none";
     currentTags=q2.value.trim();
     if(!currentTags)return;
-    q.value=currentTags;currentPage=0;
+    q.value=currentTags;currentPage=0;maxPage=0;
     hasSearched=true;showHomeImg();
     loadPage(0).then(()=>{showGrid(true);});
   }
