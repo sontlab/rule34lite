@@ -6,58 +6,57 @@
 <title>R34 Lite</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
-body{background:#1a1a2e;color:#eee;font-family:system-ui,sans-serif;font-size:14px}
-header{background:#16213e;padding:8px 12px;display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:10}
-header a{font-size:16px;color:#e94560;text-decoration:none;font-weight:bold}
+body{background:#aae5a4;color:#000;font-family:system-ui,sans-serif;font-size:14px}
+header{background:#000;padding:8px 12px;display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:10}
+header a{font-size:16px;color:#aae5a4;text-decoration:none;font-weight:bold}
 .search-wrap{position:relative;padding:8px 12px}
-#q{width:100%;padding:10px 12px;font-size:15px;border:1px solid #333;border-radius:6px;background:#0f3460;color:#eee;outline:none}
-#q:focus{border-color:#e94560}
-#suggestions{position:absolute;left:12px;right:12px;top:48px;background:#16213e;border:1px solid #333;border-radius:0 0 6px 6px;max-height:200px;overflow-y:auto;display:none;z-index:20}
+#q{width:100%;padding:10px 12px;font-size:15px;border:1px solid #555;border-radius:0;background:#fff;color:#000;outline:none}
+#q:focus{border-color:#000}
+#suggestions{position:absolute;left:12px;right:12px;top:48px;background:#fff;border:1px solid #555;border-radius:0;max-height:200px;overflow-y:auto;display:none;z-index:20}
 #suggestions div{padding:8px 12px;cursor:pointer}
-#suggestions div:hover,#suggestions div.sel{background:#0f3460}
+#suggestions div:hover,#suggestions div.sel{background:#aae5a4}
 .options{display:flex;align-items:center;gap:12px;padding:0 12px 8px;flex-wrap:wrap}
-.options label{display:flex;align-items:center;gap:4px;font-size:13px;color:#ccc;cursor:pointer}
-.options select{padding:5px 8px;border:1px solid #333;border-radius:4px;background:#0f3460;color:#ccc;font-size:13px;outline:none}
-.options select:focus{border-color:#e94560}
+.options label{display:flex;align-items:center;gap:4px;font-size:13px;color:#000;cursor:pointer}
+.options select{padding:5px 8px;border:1px solid #555;border-radius:0;background:#fff;color:#000;font-size:13px;outline:none}
+.options select:focus{border-color:#000}
 .filters{display:flex;gap:6px;padding:0 12px 8px}
-.filters button{flex:1;padding:6px;border:1px solid #333;background:#0f3460;color:#ccc;border-radius:4px;cursor:pointer;font-size:13px}
+.filters button{flex:1;padding:6px;border:1px solid #555;background:#fff;color:#000;border-radius:0;cursor:pointer;font-size:13px}
+.filters button:active{background:#aae5a4}
 #home-img{width:100%;max-width:600px;display:block;margin:40px auto;opacity:.8}
-#grid{display:flex;flex-wrap:wrap;gap:4px;padding:0 8px 8px}
-#grid a{flex:1 1 calc(25% - 4px);min-width:100px;max-width:calc(25% - 4px);height:160px;overflow:hidden;border-radius:3px;background:#0f3460;display:flex;align-items:center;justify-content:center}
+#grid{display:grid;grid-template-columns:repeat(5,1fr);gap:0;padding:0}
+#grid a{display:flex;align-items:center;justify-content:center;overflow:hidden;background:none;height:160px}
 #grid img{max-width:100%;max-height:100%;object-fit:contain;display:block}
-#grid .img-err{color:#e94560;font-size:10px;text-align:center;padding:4px}
+#grid .img-err{color:#000;font-size:10px;text-align:center;padding:4px}
 #pagination{display:flex;justify-content:center;gap:4px;padding:8px;flex-wrap:wrap;align-items:center}
-#pagination button{padding:6px 10px;border:1px solid #333;background:#0f3460;color:#ccc;border-radius:4px;cursor:pointer;font-size:13px}
-#pagination button.on{border-color:#e94560;color:#e94560}
-#pagination button:active{background:#e94560;color:#fff}
+#pagination button{padding:6px 10px;border:1px solid #555;background:#fff;color:#000;border-radius:0;cursor:pointer;font-size:13px}
+#pagination button.on{border-color:#000;color:#000;font-weight:bold}
+#pagination button:active{background:#aae5a4}
 #pagination button:disabled{opacity:.3;pointer-events:none}
 #page-jump{display:flex;gap:4px;align-items:center;margin-left:8px}
-#page-jump input{width:55px;padding:5px 8px;border:1px solid #333;border-radius:4px;background:#0f3460;color:#eee;font-size:13px;outline:none;text-align:center}
-#page-jump input:focus{border-color:#e94560}
-#no-results{text-align:center;padding:30px;color:#888;display:none}
+#page-jump input{width:55px;padding:5px 8px;border:1px solid #555;border-radius:0;background:#fff;color:#000;font-size:13px;outline:none;text-align:center}
+#page-jump input:focus{border-color:#000}
+#no-results{text-align:center;padding:30px;color:#000;display:none}
 #detail{display:none;padding:12px}
 .detail-search{position:relative;margin-bottom:10px}
-.detail-search input{width:100%;padding:10px 12px;font-size:15px;border:1px solid #333;border-radius:6px;background:#0f3460;color:#eee;outline:none}
-.detail-search input:focus{border-color:#e94560}
-#suggestions2{position:absolute;left:0;right:0;top:48px;background:#16213e;border:1px solid #333;border-radius:0 0 6px 6px;max-height:200px;overflow-y:auto;display:none;z-index:20}
+.detail-search input{width:100%;padding:10px 12px;font-size:15px;border:1px solid #555;border-radius:0;background:#fff;color:#000;outline:none}
+.detail-search input:focus{border-color:#000}
+#suggestions2{position:absolute;left:0;right:0;top:48px;background:#fff;border:1px solid #555;border-radius:0;max-height:200px;overflow-y:auto;display:none;z-index:20}
 #suggestions2 div{padding:8px 12px;cursor:pointer}
-#suggestions2 div:hover,#suggestions2 div.sel{background:#0f3460}
-#d-media img,#d-media video{width:100%;height:auto;display:block;background:#000;border-radius:6px}
-#d-media .img-err{color:#e94560;text-align:center;padding:40px;font-size:14px}
-#detail .meta{margin:10px 0;font-size:13px;color:#aaa}
-#detail .meta a{color:#e94560;text-decoration:none}
+#suggestions2 div:hover,#suggestions2 div.sel{background:#aae5a4}
+#d-media img,#d-media video{width:100%;height:auto;display:block;background:#000;border-radius:0}
+#d-media .img-err{color:#000;text-align:center;padding:40px;font-size:14px}
+#detail .meta{margin:10px 0;font-size:13px;color:#333}
+#detail .meta a{color:#000;text-decoration:underline}
 #tags{display:flex;flex-wrap:wrap;gap:4px;margin:8px 0}
-#tags a{padding:3px 8px;border-radius:3px;text-decoration:none;font-size:12px;color:#fff}
-#tags a.tag-artist{background:#c0392b}
-#tags a.tag-general{background:#1a6fb5}
-#tags a:active{opacity:.7}
+#tags a{padding:3px 6px;text-decoration:none;font-size:12px}
+#tags a:active{opacity:.5}
 .nav-btns{display:flex;justify-content:space-between;margin-top:12px;gap:8px}
-.nav-btns button{flex:1;padding:10px;font-size:16px;border:1px solid #333;background:#0f3460;color:#ccc;border-radius:6px;cursor:pointer}
-.nav-btns button:active{background:#e94560;color:#fff}
+.nav-btns button{flex:1;padding:10px;font-size:16px;border:1px solid #555;background:#fff;color:#000;border-radius:0;cursor:pointer}
+.nav-btns button:active{background:#aae5a4}
 .nav-btns button:disabled{opacity:.3;pointer-events:none}
-.nav-btns button.open-img{background:#1a6fb5}
-#status{text-align:center;padding:20px;color:#888;display:none}
-#status.err{color:#e94560;display:block}
+.nav-btns button.open-img{background:#1a6fb5;color:#fff}
+#status{text-align:center;padding:20px;color:#000;display:none}
+#status.err{color:#c0392b;display:block}
 </style>
 </head>
 <body>
@@ -78,7 +77,7 @@ header a{font-size:16px;color:#e94560;text-decoration:none;font-weight:bold}
 <option value="sort:comments">Plus commenté</option>
 </select>
 </div>
-<div class="filters">
+<div class="filters" id="filters">
 <button onclick="doSearch()">Recherche</button>
 <button onclick="doHot()">Hot</button>
 <button onclick="doTrending()">Trending</button>
@@ -106,77 +105,69 @@ header a{font-size:16px;color:#e94560;text-decoration:none;font-weight:bold}
 </div>
 
 <script>
-// ====== CONFIG ======
-const API_KEY = "e4c128cfeb35665ba8605f542f13066e6e8961f099da2b4f828ee6d462207591c3bf17b54176312f342d726413354cf3c836db84b204bce03675511f356fc0ad";
-const USER_ID = "7201102";
-const BASE = "https://api.rule34.xxx/index.php";
-const AUTOCOMPLETE = "https://api.rule34.xxx/autocomplete.php";
-const LIMIT = 42;
-// ====================
+const API_KEY="e4c128cfeb35665ba8605f542f13066e6e8961f099da2b4f828ee6d462207591c3bf17b54176312f342d726413354cf3c836db84b204bce03675511f356fc0ad";
+const USER_ID="7201102";
+const BASE="https://api.rule34.xxx/index.php";
+const AUTOCOMPLETE="https://api.rule34.xxx/autocomplete.php";
+const LIMIT=42;
 
-let results = [];
-let currentIdx = -1;
-let currentTags = "";
-let currentPage = 0;
-let hasSearched = false;
-let totalPages = 0;
+let results=[],currentIdx=-1,currentTags="",currentPage=0,hasSearched=false,totalPages=0;
+const $=id=>document.getElementById(id);
+const grid=$("grid"),status=$("status"),q=$("q"),q2=$("q2");
+const suggestions=$("suggestions"),suggestions2=$("suggestions2");
+const homeImg=$("home-img"),noResults=$("no-results"),filters=$("filters");
 
-const $ = id => document.getElementById(id);
-const grid = $("grid"), status = $("status"), q = $("q"), q2 = $("q2");
-const suggestions = $("suggestions"), suggestions2 = $("suggestions2");
-const homeImg = $("home-img");
-const noResults = $("no-results");
+$("no-ai").addEventListener("change",()=>{if(hasSearched)doSearch();});
+$("sort-mode").addEventListener("change",()=>{if(hasSearched)doSearch();});
 
-$("no-ai").addEventListener("change",()=>{ if(hasSearched) doSearch(); });
-$("sort-mode").addEventListener("change",()=>{ if(hasSearched) doSearch(); });
-
-function fixUrl(url) {
-  if (!url) return "";
-  if (url.includes(".mp4") || url.includes(".webm")) {
-    return url.replace("api-cdn-mp4.rule34.xxx","webm.rule34.xxx")
-              .replace("api-cdn.rule34.xxx","webm.rule34.xxx");
+// === TAG TYPES (from tags.json) ===
+let tagTypes={};
+const CAT_COLORS={a:"#A00",ch:"#0A0",c:"#A0A",g:"#00A",m:"#AA0"};
+function catColor(c){return CAT_COLORS[c]||CAT_COLORS.g;}
+fetch("tags.json").then(r=>r.json()).then(d=>{
+  tagTypes=d;
+  if($("detail").style.display==="block"&&results[currentIdx]){
+    $("tags").querySelectorAll("a").forEach(a=>{a.style.color=catColor(tagTypes[a.textContent]||"g");});
   }
+}).catch(()=>{});
+
+// === URL HELPERS ===
+function fixUrl(url){
+  if(!url)return"";
+  if(url.includes(".mp4")||url.includes(".webm"))
+    return url.replace("api-cdn-mp4.rule34.xxx","webm.rule34.xxx").replace("api-cdn.rule34.xxx","webm.rule34.xxx");
   return url.replace("api-cdn.rule34.xxx","wimg.rule34.xxx");
 }
-
-function getDetailUrl(p) {
-  return fixUrl(p.sample_url || p.file_url);
-}
-
-function buildQuery(baseTags) {
-  let tags = baseTags;
-  if ($("no-ai").checked) tags += " -ai_generated";
-  const sort = $("sort-mode").value;
-  if (sort) tags += " " + sort;
+function getDetailUrl(p){return fixUrl(p.sample_url||p.file_url);}
+function buildQuery(baseTags){
+  let tags=baseTags;
+  if($("no-ai").checked)tags+=" -ai_generated";
+  const sort=$("sort-mode").value;
+  if(sort)tags+=" "+sort;
   return tags.trim();
 }
-
 function showStatus(msg,isErr){status.textContent=msg;status.className=isErr?"err":"";status.style.display="block";}
 function hideStatus(){status.style.display="none";status.className="";}
-function showHomeImg(){homeImg.style.display=hasSearched?"none":"block";}
+function showHomeImg(){const d=hasSearched?"none":"block";homeImg.style.display=d;filters.style.display=d;}
 
-// ====== HISTORY API ======
+// === HISTORY ===
 function pushState(s){try{history.pushState(s,"")}catch(e){}}
 function replaceState(s){try{history.replaceState(s,"")}catch(e){}}
 window.addEventListener("popstate",e=>{
   const s=e.state||{view:"grid",tags:"",page:0};
-  if(s.view==="post"&&s.idx!==undefined){
-    showPost(s.idx,false);
-  } else {
+  if(s.view==="post"&&s.idx!==undefined)showPost(s.idx,false);
+  else{
     showGrid(false);
     if(s.tags!==undefined&&s.tags!==currentTags){
-      currentTags=s.tags;
-      q.value=s.tags;
-      hasSearched=!!s.tags;
-      showHomeImg();
-      if(hasSearched) loadPage(s.page||0);
-      else { grid.innerHTML=""; $("pagination").innerHTML=""; noResults.style.display="none"; results=[]; totalPages=0; }
+      currentTags=s.tags;q.value=s.tags;hasSearched=!!s.tags;showHomeImg();
+      if(hasSearched)loadPage(s.page||0);
+      else{grid.innerHTML="";$("pagination").innerHTML="";noResults.style.display="none";results=[];totalPages=0;}
     }
   }
 });
 replaceState({view:"grid",tags:"",page:0});
 
-// --- Autocomplete ---
+// === AUTOCOMPLETE ===
 let acTimer=null,acIdx=-1;
 function bindAutocomplete(input,sugDiv){
   input.addEventListener("input",()=>{
@@ -211,7 +202,8 @@ async function fetchSuggestions(prefix,input,sugDiv){
     sugDiv.innerHTML=data.slice(0,10).map(t=>{
       const label=typeof t==="string"?t:(t.label||t.name||t);
       const val=typeof t==="string"?t:(t.value||t.name||t);
-      return `<div data-tag="${val.replace(/"/g,'&quot;')}">${label}</div>`;
+      const color=catColor(tagTypes[val]||"g");
+      return`<div style="color:${color}" data-tag="${val.replace(/"/g,'&quot;')}">${label}</div>`;
     }).join("");
     sugDiv.querySelectorAll("div").forEach(el=>{
       el.addEventListener("click",()=>{input.value=el.dataset.tag;sugDiv.style.display="none";doSearch();});
@@ -220,59 +212,50 @@ async function fetchSuggestions(prefix,input,sugDiv){
   }catch(e){sugDiv.style.display="none";}
 }
 
-// --- Fetch total count (XML response has <posts count="N">) ---
+// === FETCH COUNT ===
 async function fetchCount(){
   try{
     const query=buildQuery(currentTags);
     const url=`${BASE}?page=dapi&s=post&q=index&tags=${encodeURIComponent(query)}&limit=1&pid=0&api_key=${API_KEY}&user_id=${USER_ID}`;
     const r=await fetch(url);
-    if(!r.ok) return 0;
+    if(!r.ok)return 0;
     const text=await r.text();
     const m=text.match(/count="(\d+)"/);
     return m?parseInt(m[1]):0;
   }catch(e){return 0;}
 }
 
-// --- Search ---
+// === SEARCH ===
 async function doSearch(){
   currentTags=q.value.trim();
   if(!currentTags){showStatus("Entre au moins un tag",true);return;}
-  hasSearched=true;
-  showHomeImg();
-  currentPage=0;
-  totalPages=0;
+  hasSearched=true;showHomeImg();currentPage=0;totalPages=0;
   await loadPage(0);
   pushState({view:"grid",tags:currentTags,page:0});
 }
 async function doHot(){
   currentTags="score:>50";q.value="score:>50";
-  hasSearched=true;showHomeImg();
-  currentPage=0;totalPages=0;
+  hasSearched=true;showHomeImg();currentPage=0;totalPages=0;
   await loadPage(0);
   pushState({view:"grid",tags:currentTags,page:0});
 }
 async function doTrending(){
   currentTags="score:>50 sort:score";q.value="score:>50 sort:score";
-  hasSearched=true;showHomeImg();
-  currentPage=0;totalPages=0;
+  hasSearched=true;showHomeImg();currentPage=0;totalPages=0;
   await loadPage(0);
   pushState({view:"grid",tags:currentTags,page:0});
 }
 
-// --- Load page ---
+// === LOAD PAGE ===
 async function loadPage(page){
   showStatus("Chargement...");
-  grid.innerHTML="";
-  $("pagination").innerHTML="";
-  noResults.style.display="none";
-
+  grid.innerHTML="";$("pagination").innerHTML="";noResults.style.display="none";
   if(totalPages===0){
     fetchCount().then(count=>{
       totalPages=Math.ceil(count/LIMIT);
       renderPagination(currentPage,results.length);
     });
   }
-
   try{
     const query=buildQuery(currentTags);
     const url=`${BASE}?page=dapi&s=post&q=index&tags=${encodeURIComponent(query)}&limit=${LIMIT}&pid=${page}&json=1&api_key=${API_KEY}&user_id=${USER_ID}`;
@@ -280,87 +263,44 @@ async function loadPage(page){
     if(!r.ok)throw new Error(`HTTP ${r.status}`);
     const text=await r.text();
     let data;
-    try{data=JSON.parse(text);}catch(e){throw new Error("Réponse invalide de l'API");}
+    try{data=JSON.parse(text);}catch(e){throw new Error("Réponse invalide");}
     if(data.success==="false"||data.success===false)throw new Error(data.message||"Erreur API");
     results=Array.isArray(data)?data:(data.posts||[]);
     currentPage=page;
-    if(!results.length){
-      hideStatus();
-      noResults.style.display="block";
-      return;
-    }
-    hideStatus();
-    renderGrid();
-    renderPagination(page,results.length);
+    if(!results.length){hideStatus();noResults.style.display="block";return;}
+    hideStatus();renderGrid();renderPagination(page,results.length);
   }catch(e){showStatus("Erreur: "+e.message,true);}
 }
 
-// --- Pagination ---
+// === PAGINATION ===
 function renderPagination(page,count){
   const pag=$("pagination");pag.innerHTML="";
   const maxPage=totalPages>0?totalPages-1:page;
   const showNext=count>=LIMIT||(page<maxPage);
   const showPrev=page>0;
-
-  const bFirst=document.createElement("button");
-  bFirst.textContent="<<";
-  bFirst.disabled=!showPrev;
-  bFirst.addEventListener("click",()=>loadPage(0));
-  pag.appendChild(bFirst);
-
-  const bPrev=document.createElement("button");
-  bPrev.textContent="←";
-  bPrev.disabled=!showPrev;
-  bPrev.addEventListener("click",()=>loadPage(page-1));
-  pag.appendChild(bPrev);
-
+  const mkBtn=(txt,fn,dis)=>{const b=document.createElement("button");b.textContent=txt;if(dis)b.disabled=true;b.addEventListener("click",fn);pag.appendChild(b);return b;};
+  mkBtn("<<",()=>loadPage(0),!showPrev);
+  mkBtn("←",()=>loadPage(page-1),!showPrev);
   const maxBtns=10;
   let start=Math.max(0,page-Math.floor(maxBtns/2));
   let end=Math.min(maxPage,start+maxBtns-1);
   start=Math.max(0,end-maxBtns+1);
-
   for(let i=start;i<=end;i++){
-    const b=document.createElement("button");
-    b.textContent=i+1;
+    const b=mkBtn(i+1,()=>loadPage(i),false);
     if(i===page)b.className="on";
-    b.addEventListener("click",()=>loadPage(i));
-    pag.appendChild(b);
   }
-
-  const bNext=document.createElement("button");
-  bNext.textContent="→";
-  bNext.disabled=!showNext;
-  bNext.addEventListener("click",()=>loadPage(page+1));
-  pag.appendChild(bNext);
-
-  const bLast=document.createElement("button");
-  bLast.textContent=">>";
-  bLast.disabled=!showNext;
-  bLast.addEventListener("click",()=>loadPage(maxPage));
-  pag.appendChild(bLast);
-
-  const jumpDiv=document.createElement("div");
-  jumpDiv.id="page-jump";
-  const jumpInput=document.createElement("input");
-  jumpInput.type="number";
-  jumpInput.min="1";
-  jumpInput.max=totalPages>0?totalPages:"";
-  jumpInput.placeholder="pg";
-  const jumpBtn=document.createElement("button");
-  jumpBtn.textContent="Go";
-  const doJump=()=>{
-    let p=parseInt(jumpInput.value)-1;
-    if(isNaN(p)||p<0)return;
-    if(totalPages>0&&p>maxPage)p=maxPage;
-    loadPage(p);
-  };
-  jumpBtn.addEventListener("click",doJump);
-  jumpInput.addEventListener("keydown",e=>{if(e.key==="Enter")doJump();});
-  jumpDiv.appendChild(jumpInput);
-  jumpDiv.appendChild(jumpBtn);
-  pag.appendChild(jumpDiv);
+  mkBtn("→",()=>loadPage(page+1),!showNext);
+  mkBtn(">>",()=>loadPage(maxPage),!showNext);
+  const jd=document.createElement("div");jd.id="page-jump";
+  const ji=document.createElement("input");ji.type="number";ji.min="1";ji.max=totalPages>0?totalPages:"";ji.placeholder="pg";
+  const jb=document.createElement("button");jb.textContent="Go";
+  const doJump=()=>{let p=parseInt(ji.value)-1;if(isNaN(p)||p<0)return;if(totalPages>0&&p>maxPage)p=maxPage;loadPage(p);};
+  jb.addEventListener("click",doJump);
+  ji.addEventListener("keydown",e=>{if(e.key==="Enter")doJump();});
+  jd.appendChild(ji);jd.appendChild(jb);pag.appendChild(jd);
 }
 
+// === GRID ===
 function renderGrid(){
   grid.innerHTML="";
   results.forEach((p,i)=>{
@@ -369,40 +309,35 @@ function renderGrid(){
     a.addEventListener("click",()=>showPost(i,true));
     const src=fixUrl(p.preview_url||p.sample_url||p.file_url);
     const img=document.createElement("img");
-    img.loading="lazy";
-    img.alt="";
-    img.referrerPolicy="no-referrer";
-    img.src=src;
+    img.loading="lazy";img.alt="";img.referrerPolicy="no-referrer";img.src=src;
     img.onerror=function(){a.innerHTML='<div class="img-err">Indispo</div>';};
-    a.appendChild(img);
-    grid.appendChild(a);
+    a.appendChild(img);grid.appendChild(a);
   });
 }
 
-// --- Tags ---
+// === TAGS (colored from tags.json) ===
 function renderTags(p){
   const tagsEl=$("tags");
   tagsEl.innerHTML="";
   const allTags=(p.tags||"").split(" ").filter(t=>t);
   allTags.sort((a,b)=>a.toLowerCase().localeCompare(b.toLowerCase()));
-  const artistSet=new Set((p.artist||"").split(",").map(s=>s.trim().toLowerCase()).filter(Boolean));
   allTags.forEach(t=>{
     const a=document.createElement("a");
     a.href="javascript:void(0)";
     a.textContent=t;
-    a.className=artistSet.has(t.toLowerCase())?"tag-artist":"tag-general";
+    a.style.color=catColor(tagTypes[t]||"g");
     a.addEventListener("click",()=>{q.value=t;q2.value="";showGrid(true);doSearch();});
     tagsEl.appendChild(a);
   });
 }
 
-// --- Ouvrir image ---
+// === OPEN IMAGE ===
 function openImage(){
   const p=results[currentIdx];
   window.open(getDetailUrl(p),"_blank");
 }
 
-// --- Post Detail ---
+// === POST DETAIL ===
 function showPost(idx,push){
   currentIdx=idx;
   const p=results[idx];
@@ -411,23 +346,19 @@ function showPost(idx,push){
   window.scrollTo(0,0);
   if(push)pushState({view:"post",idx:idx,tags:currentTags,page:currentPage});
 
-  const mediaEl=$("d-media");
-  mediaEl.innerHTML="";
+  const mediaEl=$("d-media");mediaEl.innerHTML="";
   const detailUrl=getDetailUrl(p);
   const fallbackUrl=fixUrl(p.file_url);
   const lastResort=fixUrl(p.preview_url);
 
   if(detailUrl.includes(".mp4")||detailUrl.includes(".webm")){
     const vid=document.createElement("video");
-    vid.src=detailUrl;vid.controls=true;vid.loop=true;
-    vid.referrerPolicy="no-referrer";
+    vid.src=detailUrl;vid.controls=true;vid.loop=true;vid.referrerPolicy="no-referrer";
     vid.onerror=function(){mediaEl.innerHTML='<div class="img-err">Vidéo indisponible</div>';};
     mediaEl.appendChild(vid);
-  } else {
+  }else{
     const img=document.createElement("img");
-    img.alt="";
-    img.referrerPolicy="no-referrer";
-    img.src=detailUrl;
+    img.alt="";img.referrerPolicy="no-referrer";img.src=detailUrl;
     img.onerror=function(){
       if(fallbackUrl&&fallbackUrl!==detailUrl){
         img.src=fallbackUrl;
@@ -435,17 +366,13 @@ function showPost(idx,push){
           if(lastResort&&lastResort!==detailUrl&&lastResort!==fallbackUrl){
             img.src=lastResort;
             img.onerror=function(){mediaEl.innerHTML='<div class="img-err">Image indisponible</div>';};
-          } else {
-            mediaEl.innerHTML='<div class="img-err">Image indisponible</div>';
-          }
+          }else mediaEl.innerHTML='<div class="img-err">Image indisponible</div>';
         };
-      } else {
+      }else{
         if(lastResort&&lastResort!==detailUrl){
           img.src=lastResort;
           img.onerror=function(){mediaEl.innerHTML='<div class="img-err">Image indisponible</div>';};
-        } else {
-          mediaEl.innerHTML='<div class="img-err">Image indisponible</div>';
-        }
+        }else mediaEl.innerHTML='<div class="img-err">Image indisponible</div>';
       }
     };
     mediaEl.appendChild(img);
@@ -456,7 +383,6 @@ function showPost(idx,push){
   meta.innerHTML=`ID: ${p.id} | Score: ${p.score} | Rating: <b>${p.rating}</b>`;
   if(dateStr)meta.innerHTML+=` | 📅 ${dateStr}`;
   if(p.source)meta.innerHTML+=` | <a href="${p.source}" target="_blank">Source</a>`;
-  if(p.artist)meta.innerHTML+=` | Artiste: ${p.artist}`;
   if(p.comment_count)meta.innerHTML+=` | ${p.comment_count} com.`;
 
   renderTags(p);
