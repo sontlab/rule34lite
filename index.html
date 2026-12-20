@@ -37,13 +37,10 @@ header h1{font-size:16px;color:#e94560}
 #detail .meta{margin:10px 0;font-size:13px;color:#aaa}
 #detail .meta a{color:#e94560;text-decoration:none}
 #tags{display:flex;flex-wrap:wrap;gap:4px;margin:8px 0}
-#tags .tag-group{width:100%;font-size:11px;color:#888;margin-top:6px;text-transform:uppercase;letter-spacing:.5px}
+#tags .tag-group{width:100%;font-size:11px;color:#888;margin-top:8px;text-transform:uppercase;letter-spacing:.5px}
 #tags a{padding:3px 8px;border-radius:3px;text-decoration:none;font-size:12px;color:#fff}
-#tags a.tag-character{background:#2d8a4e}
 #tags a.tag-artist{background:#c0392b}
-#tags a.tag-species{background:#b7950b}
 #tags a.tag-general{background:#1a6fb5}
-#tags a.tag-other{background:#555}
 #tags a:active{opacity:.7}
 .nav-btns{display:flex;justify-content:space-between;margin-top:12px;gap:8px}
 .nav-btns button{flex:1;padding:10px;font-size:16px;border:1px solid #333;background:#0f3460;color:#ccc;border-radius:6px;cursor:pointer}
@@ -116,14 +113,8 @@ function fixUrl(url) {
   return url.replace("api-cdn.rule34.xxx","wimg.rule34.xxx");
 }
 
-// Retourne la meilleure URL pour l'affichage détail
-// sample_url = 1000px (fiable sur CDN), file_url = original (peut être indispo)
 function getDetailUrl(p) {
-  const sample = fixUrl(p.sample_url);
-  const file = fixUrl(p.file_url);
-  // Si sample_url existe, on l'utilise (fiable, qualité suffisante)
-  if (sample) return sample;
-  return file;
+  return fixUrl(p.sample_url || p.file_url);
 }
 
 function showStatus(msg,isErr){status.textContent=msg;status.className=isErr?"err":"";status.style.display="block";}
@@ -242,55 +233,65 @@ function renderGrid(){
     img.loading="lazy";
     img.alt="";
     img.src=src;
-    img.onerror=function(){
-      a.innerHTML='<div class="img-err">Indispo</div>';
-    };
+    img.onerror=function(){a.innerHTML='<div class="img-err">Indispo</div>';};
     a.appendChild(img);
     grid.appendChild(a);
   });
 }
 
-// --- Tags (fallback: artiste en rouge, reste en bleu) ---
+// --- Tags ---
+// L'API ne renvoie PAS les types de tags.
+// Seule info fiable : p.artist (nom de l'artiste).
+// → Artiste en rouge en premier, reste en bleu trié alpha.
 function renderTags(p){
   const tagsEl=$("tags");
   tagsEl.innerHTML="";
   const allTags=(p.tags||"").split(" ").filter(t=>t);
 
-  const groups={character:[],artist:[],species:[],general:[],other:[]};
+  const artistTag=p.artist||"";
+  const artistLower=artistTag.toLowerCase();
+
+  const artistTags=[];
+  const generalTags=[];
   allTags.forEach(t=>{
-    let type="general";
-    if(p.artist&&t.toLowerCase()===p.artist.toLowerCase())type="artist";
-    groups[type].push(t);
+    if(artistLower&&t.toLowerCase()===artistLower) artistTags.push(t);
+    else generalTags.push(t);
   });
 
-  Object.keys(groups).forEach(k=>groups[k].sort((a,b)=>a.toLowerCase().localeCompare(b.toLowerCase())));
+  artistTags.sort((a,b)=>a.toLowerCase().localeCompare(b.toLowerCase()));
+  generalTags.sort((a,b)=>a.toLowerCase().localeCompare(b.toLowerCase()));
 
-  const order=[
-    {key:"character",label:"Personnages"},
-    {key:"artist",label:"Artistes"},
-    {key:"species",label:"Espèces"},
-    {key:"general",label:"Général"},
-    {key:"other",label:"Autre"}
-  ];
-
-  order.forEach(({key,label})=>{
-    if(!groups[key].length)return;
+  // Section Artiste (rouge, en premier)
+  if(artistTags.length){
     const div=document.createElement("div");
     div.className="tag-group";
-    div.textContent=label;
+    div.textContent="Artiste";
     tagsEl.appendChild(div);
-    groups[key].forEach(t=>{
+    artistTags.forEach(t=>{
       const a=document.createElement("a");
       a.href="javascript:void(0)";
       a.textContent=t;
-      a.className="tag-"+key;
-      a.addEventListener("click",()=>{
-        q.value=t;q2.value="";
-        showGrid(true);doSearch();
-      });
+      a.className="tag-artist";
+      a.addEventListener("click",()=>{q.value=t;q2.value="";showGrid(true);doSearch();});
       tagsEl.appendChild(a);
     });
-  });
+  }
+
+  // Section Général (bleu)
+  if(generalTags.length){
+    const div=document.createElement("div");
+    div.className="tag-group";
+    div.textContent="Général";
+    tagsEl.appendChild(div);
+    generalTags.forEach(t=>{
+      const a=document.createElement("a");
+      a.href="javascript:void(0)";
+      a.textContent=t;
+      a.className="tag-general";
+      a.addEventListener("click",()=>{q.value=t;q2.value="";showGrid(true);doSearch();});
+      tagsEl.appendChild(a);
+    });
+  }
 }
 
 // --- Ouvrir image dans nouvel onglet ---
@@ -310,28 +311,22 @@ function showPost(idx,push){
 
   const mediaEl=$("d-media");
   mediaEl.innerHTML="";
-
   const detailUrl=getDetailUrl(p);
   const fallbackUrl=fixUrl(p.file_url);
 
   if(detailUrl.includes(".mp4")||detailUrl.includes(".webm")){
     const vid=document.createElement("video");
     vid.src=detailUrl;vid.controls=true;vid.loop=true;
-    vid.onerror=function(){
-      mediaEl.innerHTML='<div class="img-err">Vidéo indisponible</div>';
-    };
+    vid.onerror=function(){mediaEl.innerHTML='<div class="img-err">Vidéo indisponible</div>';};
     mediaEl.appendChild(vid);
   } else {
     const img=document.createElement("img");
     img.alt="";
     img.src=detailUrl;
     img.onerror=function(){
-      // Fallback: essayer file_url si on a utilisé sample_url
       if(fallbackUrl&&fallbackUrl!==detailUrl){
         img.src=fallbackUrl;
-        img.onerror=function(){
-          mediaEl.innerHTML='<div class="img-err">Image indisponible</div>';
-        };
+        img.onerror=function(){mediaEl.innerHTML='<div class="img-err">Image indisponible</div>';};
       } else {
         mediaEl.innerHTML='<div class="img-err">Image indisponible</div>';
       }
