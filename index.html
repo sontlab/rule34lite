@@ -8,7 +8,7 @@
 *{box-sizing:border-box;margin:0;padding:0}
 body{background:#1a1a2e;color:#eee;font-family:system-ui,sans-serif;font-size:14px}
 header{background:#16213e;padding:8px 12px;display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:10}
-header h1{font-size:16px;color:#e94560}
+header a{font-size:16px;color:#e94560;text-decoration:none;font-weight:bold}
 .search-wrap{position:relative;padding:8px 12px}
 #q{width:100%;padding:10px 12px;font-size:15px;border:1px solid #333;border-radius:6px;background:#0f3460;color:#eee;outline:none}
 #q:focus{border-color:#e94560}
@@ -26,11 +26,14 @@ header h1{font-size:16px;color:#e94560}
 #grid a{flex:1 1 calc(25% - 4px);min-width:100px;max-width:calc(25% - 4px);height:160px;overflow:hidden;border-radius:3px;background:#0f3460;display:flex;align-items:center;justify-content:center}
 #grid img{max-width:100%;max-height:100%;object-fit:contain;display:block}
 #grid .img-err{color:#e94560;font-size:10px;text-align:center;padding:4px}
-#pagination{display:flex;justify-content:center;gap:4px;padding:8px;flex-wrap:wrap}
+#pagination{display:flex;justify-content:center;gap:4px;padding:8px;flex-wrap:wrap;align-items:center}
 #pagination button{padding:6px 10px;border:1px solid #333;background:#0f3460;color:#ccc;border-radius:4px;cursor:pointer;font-size:13px}
 #pagination button.on{border-color:#e94560;color:#e94560}
 #pagination button:active{background:#e94560;color:#fff}
 #pagination button:disabled{opacity:.3;pointer-events:none}
+#page-jump{display:flex;gap:4px;align-items:center;margin-left:8px}
+#page-jump input{width:55px;padding:5px 8px;border:1px solid #333;border-radius:4px;background:#0f3460;color:#eee;font-size:13px;outline:none;text-align:center}
+#page-jump input:focus{border-color:#e94560}
 #no-results{text-align:center;padding:30px;color:#888;display:none}
 #detail{display:none;padding:12px}
 .detail-search{position:relative;margin-bottom:10px}
@@ -59,7 +62,7 @@ header h1{font-size:16px;color:#e94560}
 </head>
 <body>
 <header>
-<h1>R34 Lite</h1>
+<a href="https://sontlab.github.io/rule34lite/">R34 Lite</a>
 </header>
 
 <div id="search-view">
@@ -108,15 +111,15 @@ const API_KEY = "e4c128cfeb35665ba8605f542f13066e6e8961f099da2b4f828ee6d46220759
 const USER_ID = "7201102";
 const BASE = "https://api.rule34.xxx/index.php";
 const AUTOCOMPLETE = "https://api.rule34.xxx/autocomplete.php";
+const LIMIT = 42;
 // ====================
 
 let results = [];
 let currentIdx = -1;
 let currentTags = "";
 let currentPage = 0;
-let LIMIT = 100;
 let hasSearched = false;
-let maxPage = 0;
+let totalPages = 0;
 
 const $ = id => document.getElementById(id);
 const grid = $("grid"), status = $("status"), q = $("q"), q2 = $("q2");
@@ -150,7 +153,6 @@ function buildQuery(baseTags) {
 
 function showStatus(msg,isErr){status.textContent=msg;status.className=isErr?"err":"";status.style.display="block";}
 function hideStatus(){status.style.display="none";status.className="";}
-
 function showHomeImg(){homeImg.style.display=hasSearched?"none":"block";}
 
 // ====== HISTORY API ======
@@ -168,7 +170,7 @@ window.addEventListener("popstate",e=>{
       hasSearched=!!s.tags;
       showHomeImg();
       if(hasSearched) loadPage(s.page||0);
-      else { grid.innerHTML=""; $("pagination").innerHTML=""; noResults.style.display="none"; results=[]; }
+      else { grid.innerHTML=""; $("pagination").innerHTML=""; noResults.style.display="none"; results=[]; totalPages=0; }
     }
   }
 });
@@ -218,6 +220,19 @@ async function fetchSuggestions(prefix,input,sugDiv){
   }catch(e){sugDiv.style.display="none";}
 }
 
+// --- Fetch total count (XML response has <posts count="N">) ---
+async function fetchCount(){
+  try{
+    const query=buildQuery(currentTags);
+    const url=`${BASE}?page=dapi&s=post&q=index&tags=${encodeURIComponent(query)}&limit=1&pid=0&api_key=${API_KEY}&user_id=${USER_ID}`;
+    const r=await fetch(url);
+    if(!r.ok) return 0;
+    const text=await r.text();
+    const m=text.match(/count="(\d+)"/);
+    return m?parseInt(m[1]):0;
+  }catch(e){return 0;}
+}
+
 // --- Search ---
 async function doSearch(){
   currentTags=q.value.trim();
@@ -225,21 +240,21 @@ async function doSearch(){
   hasSearched=true;
   showHomeImg();
   currentPage=0;
-  maxPage=0;
+  totalPages=0;
   await loadPage(0);
   pushState({view:"grid",tags:currentTags,page:0});
 }
 async function doHot(){
   currentTags="score:>50";q.value="score:>50";
   hasSearched=true;showHomeImg();
-  currentPage=0;maxPage=0;
+  currentPage=0;totalPages=0;
   await loadPage(0);
   pushState({view:"grid",tags:currentTags,page:0});
 }
 async function doTrending(){
   currentTags="score:>50 sort:score";q.value="score:>50 sort:score";
   hasSearched=true;showHomeImg();
-  currentPage=0;maxPage=0;
+  currentPage=0;totalPages=0;
   await loadPage(0);
   pushState({view:"grid",tags:currentTags,page:0});
 }
@@ -250,10 +265,17 @@ async function loadPage(page){
   grid.innerHTML="";
   $("pagination").innerHTML="";
   noResults.style.display="none";
+
+  if(totalPages===0){
+    fetchCount().then(count=>{
+      totalPages=Math.ceil(count/LIMIT);
+      renderPagination(currentPage,results.length);
+    });
+  }
+
   try{
-    const pid=page*LIMIT;
     const query=buildQuery(currentTags);
-    const url=`${BASE}?page=dapi&s=post&q=index&tags=${encodeURIComponent(query)}&limit=${LIMIT}&pid=${pid}&json=1&api_key=${API_KEY}&user_id=${USER_ID}`;
+    const url=`${BASE}?page=dapi&s=post&q=index&tags=${encodeURIComponent(query)}&limit=${LIMIT}&pid=${page}&json=1&api_key=${API_KEY}&user_id=${USER_ID}`;
     const r=await fetch(url);
     if(!r.ok)throw new Error(`HTTP ${r.status}`);
     const text=await r.text();
@@ -267,35 +289,37 @@ async function loadPage(page){
       noResults.style.display="block";
       return;
     }
-    if(page>maxPage)maxPage=page;
     hideStatus();
     renderGrid();
     renderPagination(page,results.length);
   }catch(e){showStatus("Erreur: "+e.message,true);}
 }
 
+// --- Pagination ---
 function renderPagination(page,count){
   const pag=$("pagination");pag.innerHTML="";
+  const maxPage=totalPages>0?totalPages-1:page;
+  const showNext=count>=LIMIT||(page<maxPage);
+  const showPrev=page>0;
 
-  // << (first page)
   const bFirst=document.createElement("button");
   bFirst.textContent="<<";
-  bFirst.disabled=(page===0);
+  bFirst.disabled=!showPrev;
   bFirst.addEventListener("click",()=>loadPage(0));
   pag.appendChild(bFirst);
 
-  // ← (previous)
-  if(page>0){
-    const b=document.createElement("button");
-    b.textContent="←";
-    b.addEventListener("click",()=>loadPage(page-1));
-    pag.appendChild(b);
-  }
+  const bPrev=document.createElement("button");
+  bPrev.textContent="←";
+  bPrev.disabled=!showPrev;
+  bPrev.addEventListener("click",()=>loadPage(page-1));
+  pag.appendChild(bPrev);
 
-  // Page numbers (show up to 5 around current)
-  const start=Math.max(0,page-2);
-  const end=Math.min(maxPage+1,start+5);
-  for(let i=start;i<end;i++){
+  const maxBtns=10;
+  let start=Math.max(0,page-Math.floor(maxBtns/2));
+  let end=Math.min(maxPage,start+maxBtns-1);
+  start=Math.max(0,end-maxBtns+1);
+
+  for(let i=start;i<=end;i++){
     const b=document.createElement("button");
     b.textContent=i+1;
     if(i===page)b.className="on";
@@ -303,20 +327,38 @@ function renderPagination(page,count){
     pag.appendChild(b);
   }
 
-  // → (next)
-  if(count>=LIMIT){
-    const b=document.createElement("button");
-    b.textContent="→";
-    b.addEventListener("click",()=>loadPage(page+1));
-    pag.appendChild(b);
-  }
+  const bNext=document.createElement("button");
+  bNext.textContent="→";
+  bNext.disabled=!showNext;
+  bNext.addEventListener("click",()=>loadPage(page+1));
+  pag.appendChild(bNext);
 
-  // >> (jump forward)
   const bLast=document.createElement("button");
   bLast.textContent=">>";
-  bLast.disabled=(count<LIMIT);
-  bLast.addEventListener("click",()=>loadPage(page+5));
+  bLast.disabled=!showNext;
+  bLast.addEventListener("click",()=>loadPage(maxPage));
   pag.appendChild(bLast);
+
+  const jumpDiv=document.createElement("div");
+  jumpDiv.id="page-jump";
+  const jumpInput=document.createElement("input");
+  jumpInput.type="number";
+  jumpInput.min="1";
+  jumpInput.max=totalPages>0?totalPages:"";
+  jumpInput.placeholder="pg";
+  const jumpBtn=document.createElement("button");
+  jumpBtn.textContent="Go";
+  const doJump=()=>{
+    let p=parseInt(jumpInput.value)-1;
+    if(isNaN(p)||p<0)return;
+    if(totalPages>0&&p>maxPage)p=maxPage;
+    loadPage(p);
+  };
+  jumpBtn.addEventListener("click",doJump);
+  jumpInput.addEventListener("keydown",e=>{if(e.key==="Enter")doJump();});
+  jumpDiv.appendChild(jumpInput);
+  jumpDiv.appendChild(jumpBtn);
+  pag.appendChild(jumpDiv);
 }
 
 function renderGrid(){
@@ -440,7 +482,7 @@ q2.addEventListener("keydown",e=>{
     suggestions2.style.display="none";
     currentTags=q2.value.trim();
     if(!currentTags)return;
-    q.value=currentTags;currentPage=0;maxPage=0;
+    q.value=currentTags;currentPage=0;totalPages=0;
     hasSearched=true;showHomeImg();
     loadPage(0).then(()=>{showGrid(true);});
   }
