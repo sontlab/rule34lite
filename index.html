@@ -15,6 +15,10 @@ header h1{font-size:16px;color:#e94560}
 #suggestions{position:absolute;left:12px;right:12px;top:48px;background:#16213e;border:1px solid #333;border-radius:0 0 6px 6px;max-height:200px;overflow-y:auto;display:none;z-index:20}
 #suggestions div{padding:8px 12px;cursor:pointer}
 #suggestions div:hover,#suggestions div.sel{background:#0f3460}
+.options{display:flex;align-items:center;gap:12px;padding:0 12px 8px;flex-wrap:wrap}
+.options label{display:flex;align-items:center;gap:4px;font-size:13px;color:#ccc;cursor:pointer}
+.options select{padding:5px 8px;border:1px solid #333;border-radius:4px;background:#0f3460;color:#ccc;font-size:13px;outline:none}
+.options select:focus{border-color:#e94560}
 .filters{display:flex;gap:6px;padding:0 12px 8px}
 .filters button{flex:1;padding:6px;border:1px solid #333;background:#0f3460;color:#ccc;border-radius:4px;cursor:pointer;font-size:13px}
 #grid{display:flex;flex-wrap:wrap;gap:4px;padding:0 8px 8px}
@@ -37,7 +41,6 @@ header h1{font-size:16px;color:#e94560}
 #detail .meta{margin:10px 0;font-size:13px;color:#aaa}
 #detail .meta a{color:#e94560;text-decoration:none}
 #tags{display:flex;flex-wrap:wrap;gap:4px;margin:8px 0}
-#tags .tag-group{width:100%;font-size:11px;color:#888;margin-top:8px;text-transform:uppercase;letter-spacing:.5px}
 #tags a{padding:3px 8px;border-radius:3px;text-decoration:none;font-size:12px;color:#fff}
 #tags a.tag-artist{background:#c0392b}
 #tags a.tag-general{background:#1a6fb5}
@@ -60,6 +63,14 @@ header h1{font-size:16px;color:#e94560}
 <div class="search-wrap">
 <input id="q" placeholder="tags... (ex: neko solo)" autocomplete="off">
 <div id="suggestions"></div>
+</div>
+<div class="options">
+<label><input type="checkbox" id="no-ai" checked> Cacher IA</label>
+<select id="sort-mode">
+<option value="">Plus récent</option>
+<option value="sort:score">Plus populaire</option>
+<option value="sort:comments">Plus commenté</option>
+</select>
 </div>
 <div class="filters">
 <button onclick="doSearch()">Recherche</button>
@@ -104,6 +115,10 @@ const $ = id => document.getElementById(id);
 const grid = $("grid"), status = $("status"), q = $("q"), q2 = $("q2");
 const suggestions = $("suggestions"), suggestions2 = $("suggestions2");
 
+// Re-search when sort or AI filter changes
+$("no-ai").addEventListener("change",()=>{ if(currentTags) doSearch(); });
+$("sort-mode").addEventListener("change",()=>{ if(currentTags) doSearch(); });
+
 function fixUrl(url) {
   if (!url) return "";
   if (url.includes(".mp4") || url.includes(".webm")) {
@@ -115,6 +130,14 @@ function fixUrl(url) {
 
 function getDetailUrl(p) {
   return fixUrl(p.sample_url || p.file_url);
+}
+
+function buildQuery(baseTags) {
+  let tags = baseTags;
+  if ($("no-ai").checked) tags += " -ai_generated";
+  const sort = $("sort-mode").value;
+  if (sort) tags += " " + sort;
+  return tags.trim();
 }
 
 function showStatus(msg,isErr){status.textContent=msg;status.className=isErr?"err":"";status.style.display="block";}
@@ -192,7 +215,8 @@ async function loadPage(page){
   $("pagination").innerHTML="";
   try{
     const pid=page*LIMIT;
-    const url=`${BASE}?page=dapi&s=post&q=index&tags=${encodeURIComponent(currentTags)}&limit=${LIMIT}&pid=${pid}&json=1&api_key=${API_KEY}&user_id=${USER_ID}`;
+    const query=buildQuery(currentTags);
+    const url=`${BASE}?page=dapi&s=post&q=index&tags=${encodeURIComponent(query)}&limit=${LIMIT}&pid=${pid}&json=1&api_key=${API_KEY}&user_id=${USER_ID}`;
     const r=await fetch(url);
     if(!r.ok)throw new Error(`HTTP ${r.status}`);
     const text=await r.text();
@@ -240,54 +264,24 @@ function renderGrid(){
   });
 }
 
-// --- Tags ---
+// --- Tags (flat list, artist in red if matchable) ---
 function renderTags(p){
   const tagsEl=$("tags");
   tagsEl.innerHTML="";
   const allTags=(p.tags||"").split(" ").filter(t=>t);
+  allTags.sort((a,b)=>a.toLowerCase().localeCompare(b.toLowerCase()));
 
-  const artistTag=p.artist||"";
-  const artistLower=artistTag.toLowerCase();
+  // Best-effort: check if tag name matches p.artist (split by comma for multi-artist)
+  const artistSet=new Set((p.artist||"").split(",").map(s=>s.trim().toLowerCase()).filter(Boolean));
 
-  const artistTags=[];
-  const generalTags=[];
   allTags.forEach(t=>{
-    if(artistLower&&t.toLowerCase()===artistLower) artistTags.push(t);
-    else generalTags.push(t);
+    const a=document.createElement("a");
+    a.href="javascript:void(0)";
+    a.textContent=t;
+    a.className=artistSet.has(t.toLowerCase())?"tag-artist":"tag-general";
+    a.addEventListener("click",()=>{q.value=t;q2.value="";showGrid(true);doSearch();});
+    tagsEl.appendChild(a);
   });
-
-  artistTags.sort((a,b)=>a.toLowerCase().localeCompare(b.toLowerCase()));
-  generalTags.sort((a,b)=>a.toLowerCase().localeCompare(b.toLowerCase()));
-
-  if(artistTags.length){
-    const div=document.createElement("div");
-    div.className="tag-group";
-    div.textContent="Artiste";
-    tagsEl.appendChild(div);
-    artistTags.forEach(t=>{
-      const a=document.createElement("a");
-      a.href="javascript:void(0)";
-      a.textContent=t;
-      a.className="tag-artist";
-      a.addEventListener("click",()=>{q.value=t;q2.value="";showGrid(true);doSearch();});
-      tagsEl.appendChild(a);
-    });
-  }
-
-  if(generalTags.length){
-    const div=document.createElement("div");
-    div.className="tag-group";
-    div.textContent="Général";
-    tagsEl.appendChild(div);
-    generalTags.forEach(t=>{
-      const a=document.createElement("a");
-      a.href="javascript:void(0)";
-      a.textContent=t;
-      a.className="tag-general";
-      a.addEventListener("click",()=>{q.value=t;q2.value="";showGrid(true);doSearch();});
-      tagsEl.appendChild(a);
-    });
-  }
 }
 
 // --- Ouvrir image dans nouvel onglet ---
@@ -386,8 +380,5 @@ document.addEventListener("click",e=>{
   }
 });
 </script>
-</body>
-</html>   
-</html>   
 </body>
 </html>   
