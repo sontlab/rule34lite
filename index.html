@@ -18,8 +18,9 @@ header h1{font-size:16px;color:#e94560}
 .filters{display:flex;gap:6px;padding:0 12px 8px}
 .filters button{flex:1;padding:6px;border:1px solid #333;background:#0f3460;color:#ccc;border-radius:4px;cursor:pointer;font-size:13px}
 #grid{display:flex;flex-wrap:wrap;gap:4px;padding:0 8px 8px}
-#grid a{flex:1 1 calc(25% - 4px);min-width:100px;max-width:calc(25% - 4px);height:160px;overflow:hidden;border-radius:3px;background:#0f3460}
-#grid img{width:100%;height:100%;object-fit:contain;display:block}
+#grid a{flex:1 1 calc(25% - 4px);min-width:100px;max-width:calc(25% - 4px);height:160px;overflow:hidden;border-radius:3px;background:#0f3460;display:flex;align-items:center;justify-content:center}
+#grid img{max-width:100%;max-height:100%;object-fit:contain;display:block}
+#grid .img-err{color:#e94560;font-size:11px;text-align:center;padding:8px}
 #pagination{display:flex;justify-content:center;gap:4px;padding:8px;flex-wrap:wrap}
 #pagination button{padding:6px 10px;border:1px solid #333;background:#0f3460;color:#ccc;border-radius:4px;cursor:pointer;font-size:13px}
 #pagination button.on{border-color:#e94560;color:#e94560}
@@ -31,7 +32,9 @@ header h1{font-size:16px;color:#e94560}
 #suggestions2{position:absolute;left:0;right:0;top:48px;background:#16213e;border:1px solid #333;border-radius:0 0 6px 6px;max-height:200px;overflow-y:auto;display:none;z-index:20}
 #suggestions2 div{padding:8px 12px;cursor:pointer}
 #suggestions2 div:hover,#suggestions2 div.sel{background:#0f3460}
-#detail img,#detail video{width:100%;height:auto;display:block;background:#000;border-radius:6px}
+#d-media{position:relative}
+#d-media img,#d-media video{width:100%;height:auto;display:block;background:#000;border-radius:6px}
+#d-media .img-err{color:#e94560;text-align:center;padding:40px;font-size:14px}
 #detail .meta{margin:10px 0;font-size:13px;color:#aaa}
 #detail .meta a{color:#e94560;text-decoration:none}
 #tags{display:flex;flex-wrap:wrap;gap:4px;margin:8px 0}
@@ -50,8 +53,6 @@ header h1{font-size:16px;color:#e94560}
 .nav-btns button.open-img{background:#1a6fb5}
 #status{text-align:center;padding:20px;color:#888;display:none}
 #status.err{color:#e94560;display:block}
-#lightbox{display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,.95);z-index:100;justify-content:center;align-items:center;cursor:pointer}
-#lightbox img{max-width:100%;max-height:100%;object-fit:contain}
 </style>
 </head>
 <body>
@@ -84,13 +85,9 @@ header h1{font-size:16px;color:#e94560}
 <div id="tags"></div>
 <div class="nav-btns">
 <button id="prev-btn" onclick="navPost(-1)">&larr; Précédent</button>
-<button class="open-img" onclick="openLightbox()">⊕ Image</button>
+<button class="open-img" onclick="openImage()">⊕ Image</button>
 <button id="next-btn" onclick="navPost(1)">Suivant &rarr;</button>
 </div>
-</div>
-
-<div id="lightbox" onclick="closeLightbox()">
-<img id="lb-img" src="" alt="">
 </div>
 
 <script>
@@ -110,6 +107,14 @@ let LIMIT = 100;
 const $ = id => document.getElementById(id);
 const grid = $("grid"), status = $("status"), q = $("q"), q2 = $("q2");
 const suggestions = $("suggestions"), suggestions2 = $("suggestions2");
+
+// Type int → CSS class (d'après la doc API rule34)
+const TYPE_MAP = {
+  0: "general", 1: "artist", 2: "character", 3: "species",
+  4: "other", 5: "other", 6: "other",
+  7: "character", 8: "character", 9: "character", 10: "character",
+  11: "character", 12: "character", 13: "character", 14: "character", 15: "character"
+};
 
 function fixUrl(url) {
   if (!url) return "";
@@ -213,14 +218,14 @@ async function doTrending() {
   replaceState({ view: "grid", tags: currentTags, page: 0 });
 }
 
-// --- Load page ---
+// --- Load page (avec fields=tag_info pour les types de tags) ---
 async function loadPage(page) {
   showStatus("Chargement...");
   grid.innerHTML = "";
   $("pagination").innerHTML = "";
   try {
     const pid = page * LIMIT;
-    const url = `${BASE}?page=dapi&s=post&q=index&tags=${encodeURIComponent(currentTags)}&limit=${LIMIT}&pid=${pid}&json=1&api_key=${API_KEY}&user_id=${USER_ID}`;
+    const url = `${BASE}?page=dapi&s=post&q=index&tags=${encodeURIComponent(currentTags)}&limit=${LIMIT}&pid=${pid}&json=1&fields=tag_info&api_key=${API_KEY}&user_id=${USER_ID}`;
     const r = await fetch(url);
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
     const text = await r.text();
@@ -277,28 +282,33 @@ function renderGrid() {
     img.src = fixUrl(p.preview_url || p.sample_url || p.file_url);
     img.loading = "lazy";
     img.alt = "";
+    img.onerror = function() {
+      this.parentElement.innerHTML = '<div class="img-err">Image<br>indisponible</div>';
+    };
     a.appendChild(img);
     grid.appendChild(a);
   });
 }
 
-// --- Tag parsing : le préfixe EST dans la chaîne de tags ---
-// Ex: "artist:john_doe character:miku species:neko solo 1girl"
-// On parse le préfixe pour déterminer le type, et on affiche sans le préfixe.
-
-function parseTag(raw) {
-  const colonIdx = raw.indexOf(":");
-  if (colonIdx > 0) {
-    const prefix = raw.substring(0, colonIdx).toLowerCase();
-    const name = raw.substring(colonIdx + 1);
-    let type = "general";
-    if (prefix === "artist") type = "artist";
-    else if (prefix === "character" || prefix === "female" || prefix === "male") type = "character";
-    else if (prefix === "species") type = "species";
-    else if (prefix === "rating" || prefix === "copyright" || prefix === "metadata") type = "other";
-    return { name: name, type: type, raw: raw };
+// --- Tag types : extraire depuis tag_info dans la réponse du post ---
+function getTagTypesFromPost(p) {
+  // fields=tag_info renvoie un objet tag_info dans le post
+  // Format attendu : { "tag_name": type_int, ... } ou array
+  const typeMap = {};
+  if (p.tag_info) {
+    if (Array.isArray(p.tag_info)) {
+      p.tag_info.forEach(t => {
+        if (t.name !== undefined) {
+          typeMap[t.name] = TYPE_MAP[parseInt(t.type)] || "general";
+        }
+      });
+    } else if (typeof p.tag_info === "object") {
+      Object.keys(p.tag_info).forEach(tag => {
+        typeMap[tag] = TYPE_MAP[parseInt(p.tag_info[tag])] || "general";
+      });
+    }
   }
-  return { name: raw, type: "general", raw: raw };
+  return typeMap;
 }
 
 function renderTags(p) {
@@ -306,14 +316,19 @@ function renderTags(p) {
   tagsEl.innerHTML = "";
   const allTags = (p.tags || "").split(" ").filter(t => t);
 
+  // Récupérer les types depuis tag_info (si présent dans la réponse)
+  const typeMap = getTagTypesFromPost(p);
+
   const groups = { character: [], artist: [], species: [], general: [], other: [] };
-  allTags.forEach(raw => {
-    const parsed = parseTag(raw);
-    if (!groups[parsed.type]) groups.general.push(parsed);
-    else groups[parsed.type].push(parsed);
+  allTags.forEach(t => {
+    let type = "general";
+    if (typeMap[t]) type = typeMap[t];
+    else if (p.artist && t.toLowerCase() === p.artist.toLowerCase()) type = "artist";
+    if (!groups[type]) type = "general";
+    groups[type].push(t);
   });
 
-  Object.keys(groups).forEach(k => groups[k].sort((a,b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase())));
+  Object.keys(groups).forEach(k => groups[k].sort((a,b) => a.toLowerCase().localeCompare(b.toLowerCase())));
 
   const order = [
     { key: "character", label: "Personnages" },
@@ -329,13 +344,13 @@ function renderTags(p) {
     div.className = "tag-group";
     div.textContent = label;
     tagsEl.appendChild(div);
-    groups[key].forEach(parsed => {
+    groups[key].forEach(t => {
       const a = document.createElement("a");
       a.href = "javascript:void(0)";
-      a.textContent = parsed.name;
+      a.textContent = t;
       a.className = "tag-" + key;
       a.addEventListener("click", () => {
-        q.value = parsed.raw;
+        q.value = t;
         q2.value = "";
         showGrid(true);
         doSearch();
@@ -345,16 +360,11 @@ function renderTags(p) {
   });
 }
 
-// --- Lightbox ---
-function openLightbox() {
+// --- Ouvrir l'image dans un nouvel onglet ---
+function openImage() {
   const p = results[currentIdx];
   const fileUrl = fixUrl(p.file_url);
-  $("lb-img").src = fileUrl;
-  $("lightbox").style.display = "flex";
-}
-function closeLightbox() {
-  $("lightbox").style.display = "none";
-  $("lb-img").src = "";
+  window.open(fileUrl, "_blank");
 }
 
 // --- Post Detail ---
@@ -375,11 +385,26 @@ function showPost(idx, push) {
     vid.src = fileUrl;
     vid.controls = true;
     vid.loop = true;
+    vid.onerror = function() {
+      mediaEl.innerHTML = '<div class="img-err">Vidéo indisponible</div>';
+    };
     mediaEl.appendChild(vid);
   } else {
     const img = document.createElement("img");
     img.src = fileUrl;
     img.alt = "";
+    img.onerror = function() {
+      // Fallback : essayer le domaine original
+      const fallback = p.file_url;
+      if (fallback && fallback !== fileUrl) {
+        img.src = fallback;
+        img.onerror = function() {
+          mediaEl.innerHTML = '<div class="img-err">Image indisponible<br>(supprimée ou CDN down)</div>';
+        };
+      } else {
+        mediaEl.innerHTML = '<div class="img-err">Image indisponible<br>(supprimée ou CDN down)</div>';
+      }
+    };
     mediaEl.appendChild(img);
   }
 
@@ -428,10 +453,6 @@ document.addEventListener("click", e => {
     suggestions.style.display = "none";
     suggestions2.style.display = "none";
   }
-});
-
-document.addEventListener("keydown", e => {
-  if (e.key === "Escape" && $("lightbox").style.display === "flex") closeLightbox();
 });
 </script>
 </body>
